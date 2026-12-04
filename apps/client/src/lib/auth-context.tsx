@@ -7,6 +7,10 @@ import {
 	useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+	hasPermissionOrSystemAdmin,
+	type PermissionKey,
+} from "@/lib/permission-keys";
 import { useLoginMutation } from "@/modules/auth/hooks/use-login";
 
 export interface AuthUser {
@@ -28,6 +32,8 @@ interface AuthContextType extends AuthState {
 	login: (email: string, password: string) => Promise<User>;
 	logout: () => void;
 	isLoggingIn: boolean;
+	/** Whether the signed-in user has the permission (ADMIN always does). */
+	can: (permission: PermissionKey) => boolean;
 }
 
 const AUTH_STORAGE_KEY = "auth";
@@ -93,6 +99,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		[loginMutation],
 	);
 
+	const can = useCallback(
+		(permission: PermissionKey) =>
+			hasPermissionOrSystemAdmin(
+				state.user?.permissions,
+				permission,
+				state.user?.role.slug,
+			),
+		[state.user],
+	);
+
 	useEffect(() => {
 		if (!state.accessToken) {
 			navigate("/login", { replace: true });
@@ -101,7 +117,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 	return (
 		<AuthContext.Provider
-			value={{ ...state, login, logout, isLoggingIn: loginMutation.isPending }}
+			value={{
+				...state,
+				login,
+				logout,
+				isLoggingIn: loginMutation.isPending,
+				can,
+			}}
 		>
 			{children}
 		</AuthContext.Provider>

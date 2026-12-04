@@ -69,12 +69,12 @@ export function ProductosPage() {
 	);
 	const canViewCost = hasPermissionOrSystemAdmin(
 		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_UPDATE,
+		PERMISSION_KEYS.PRODUCTS_VIEW_COST,
 		user?.role?.slug,
 	);
 	const canUpdatePricing = hasPermissionOrSystemAdmin(
 		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_UPDATE,
+		PERMISSION_KEYS.PRODUCTS_PRICING,
 		user?.role?.slug,
 	);
 

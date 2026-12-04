@@ -29,7 +29,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 |--------|--------|:----:|------------|:--------:|--------|
 | [T-001](tickets/T-001-remove-out-of-scope-modules.md) | Eliminar módulos fuera del diseño | 0 | — | no | done |
 | [T-002](tickets/T-002-rebaseline-schema.md) | Rehacer schema + migración inicial + seed | 0 | T-001 | no | done |
-| [T-003](tickets/T-003-roles-permissions-navigation.md) | Permisos de 4 roles, costos y menú | 0 | T-002 | no | todo |
+| [T-003](tickets/T-003-roles-permissions-navigation.md) | Permisos de 4 roles, costos y menú | 0 | T-002 | no | done |
 | [T-004](tickets/T-004-auth-username-login.md) | Login con nombre de usuario | 1 | T-003 | sí | todo |
 | [T-005](tickets/T-005-users-management.md) | Gestión de usuarios | 1 | T-004 | sí | todo |
 | [T-006](tickets/T-006-customers.md) | Gestión de clientes | 1 | T-003 | sí | todo |

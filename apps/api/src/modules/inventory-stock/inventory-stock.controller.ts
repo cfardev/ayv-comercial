@@ -1,10 +1,9 @@
 import { Controller, Get, Param, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import type { UserRole } from "../../../generated/prisma/client.js";
 import { RequirePermissions } from "../../auth/decorators/require-permissions.decorator.js";
 import { PermissionsGuard } from "../../auth/guards/permissions.guard.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
-import { getPermissionsForRole } from "../../auth/permissions/role-permissions.map.js";
+import { canViewCost } from "../../common/utils/cost-visibility.js";
 import { ListStockDto } from "./dto/index.js";
 import type { StockEntity } from "./entities/stock.entity.js";
 import type {
@@ -32,10 +31,7 @@ export class InventoryStockController {
 	constructor(private readonly stockService: InventoryStockService) {}
 
 	private canViewCost(req: AuthenticatedRequest): boolean {
-		const role = req.user?.roleSlug as UserRole | undefined;
-		if (!role) return false;
-		const perms = getPermissionsForRole(role);
-		return perms.includes(PERMISSION_KEYS.PRODUCTS_UPDATE);
+		return canViewCost(req.user?.roleSlug);
 	}
 
 	private stripCost(entity: StockEntity): StockEntity {
@@ -44,7 +40,7 @@ export class InventoryStockController {
 	}
 
 	@Get()
-	@RequirePermissions(PERMISSION_KEYS.INVENTORY_STOCK_READ)
+	@RequirePermissions(PERMISSION_KEYS.STOCK_READ)
 	async findAll(
 		@Query() query: ListStockDto,
 		@Req() req: AuthenticatedRequest,
@@ -73,7 +69,7 @@ export class InventoryStockController {
 	}
 
 	@Get(":productId")
-	@RequirePermissions(PERMISSION_KEYS.INVENTORY_STOCK_READ)
+	@RequirePermissions(PERMISSION_KEYS.STOCK_READ)
 	async findOne(
 		@Param("productId") productId: string,
 		@Req() req: AuthenticatedRequest,

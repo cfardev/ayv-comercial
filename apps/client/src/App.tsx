@@ -1,5 +1,6 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/components/protected-route";
+import { Toaster } from "@/components/ui/sonner";
 import { DashboardLayout } from "@/layouts/dashboard-layout";
 import { ClienteCreatePage } from "@/pages/cliente-create-page.js";
 import { ClienteEditPage } from "@/pages/cliente-edit-page.js";
@@ -23,10 +24,10 @@ function DashboardRoutes() {
 		<DashboardLayout>
 			<Routes>
 				<Route index element={<DashboardHomePage />} />
-				<Route path="inventario/entries" element={<InventoryEntriesPage />} />
-				<Route path="inventario/stock" element={<StockPage />} />
+				<Route path="inventario/entradas" element={<InventoryEntriesPage />} />
+				<Route path="inventario/existencias" element={<StockPage />} />
 				<Route
-					path="inventario/movements"
+					path="inventario/movimientos"
 					element={<InventoryMovementsPage />}
 				/>
 				<Route path="productos/nuevo" element={<ProductoCreatePage />} />
@@ -40,6 +41,7 @@ function DashboardRoutes() {
 				<Route path="proveedores/:id/editar" element={<ProveedorEditPage />} />
 				<Route path="proveedores" element={<ProveedoresPage />} />
 				<Route path="usuarios" element={<UsersPage />} />
+				<Route path="*" element={<Navigate to="/" replace />} />
 			</Routes>
 		</DashboardLayout>
 	);
@@ -47,16 +49,20 @@ function DashboardRoutes() {
 
 export default function App() {
 	return (
-		<Routes>
-			<Route path="/login" element={<LoginPage />} />
-			<Route
-				path="/*"
-				element={
-					<ProtectedRoute>
-						<DashboardRoutes />
-					</ProtectedRoute>
-				}
-			/>
-		</Routes>
+		<>
+			<Routes>
+				<Route path="/login" element={<LoginPage />} />
+				{/* Route permissions come from the menu config (layouts/nav-items.ts). */}
+				<Route
+					path="/*"
+					element={
+						<ProtectedRoute>
+							<DashboardRoutes />
+						</ProtectedRoute>
+					}
+				/>
+			</Routes>
+			<Toaster />
+		</>
 	);
 }

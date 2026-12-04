@@ -12,11 +12,10 @@ import {
 	UseGuards,
 } from "@nestjs/common";
 import type { Request } from "express";
-import type { UserRole } from "../../../generated/prisma/client.js";
 import { RequirePermissions } from "../../auth/decorators/require-permissions.decorator.js";
 import { PermissionsGuard } from "../../auth/guards/permissions.guard.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
-import { getPermissionsForRole } from "../../auth/permissions/role-permissions.map.js";
+import { canViewCost } from "../../common/utils/cost-visibility.js";
 import {
 	CreateProductDto,
 	ListProductsDto,
@@ -46,10 +45,7 @@ export class ProductsController {
 
 	/** Check if request user can view cost fields based on role permissions. */
 	private canViewCost(req: AuthenticatedRequest): boolean {
-		const role = req.user?.roleSlug as UserRole | undefined;
-		if (!role) return false;
-		const perms = getPermissionsForRole(role);
-		return perms.includes(PERMISSION_KEYS.PRODUCTS_UPDATE);
+		return canViewCost(req.user?.roleSlug);
 	}
 
 	/** Remove cost from product entity if user lacks cost visibility. */
@@ -155,7 +151,7 @@ export class ProductsController {
 	}
 
 	@Patch(":id/pricing")
-	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_UPDATE)
+	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_PRICING)
 	async updatePricing(
 		@Param("id") id: string,
 		@Body() dto: UpdatePricingDto,

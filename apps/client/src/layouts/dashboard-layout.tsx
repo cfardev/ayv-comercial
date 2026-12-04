@@ -1,14 +1,5 @@
-import {
-	IconBox,
-	IconBuildingWarehouse,
-	IconChartBar,
-	IconLayoutDashboard,
-	IconLogout,
-	IconTag,
-	IconTruckDelivery,
-	IconUsers,
-} from "@tabler/icons-react";
-import type { ComponentType, ReactNode } from "react";
+import { IconBuildingWarehouse, IconLogout } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -43,17 +34,7 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/lib/auth-context";
-import {
-	hasPermissionOrSystemAdmin,
-	PERMISSION_KEYS,
-} from "@/lib/permission-keys";
-
-type DashboardNavItem = {
-	title: string;
-	url: string;
-	icon: ComponentType<{ className?: string }>;
-	isActive?: (pathname: string) => boolean;
-};
+import { findNavItem, getVisibleNavItems, type NavItem } from "./nav-items";
 
 function getInitials(fullName: string): string {
 	return fullName
@@ -64,44 +45,21 @@ function getInitials(fullName: string): string {
 		.toUpperCase();
 }
 
-const navOperacionesBase: DashboardNavItem[] = [
-	{ title: "Panel", url: "/", icon: IconLayoutDashboard },
-	{ title: "Existencias", url: "/inventario/stock", icon: IconBox },
-];
-
-const navCatalogoBase: DashboardNavItem[] = [
-	{
-		title: "Productos",
-		url: "/productos",
-		icon: IconBox,
-		isActive: (pathname) =>
-			pathname === "/productos" || pathname.startsWith("/productos/"),
-	},
-];
-
-const pageTitles: Record<string, string> = {
-	"/": "Panel",
-	"/inventario/entries": "Entradas de inventario",
-	"/inventario/stock": "Existencias",
-	"/inventario/movements": "Movimientos de inventario",
-	"/productos": "Productos",
+/** Titles for pages that are not menu sections; sections use their menu title. */
+const subPageTitles: Record<string, string> = {
 	"/productos/nuevo": "Nuevo producto",
 	"/clientes/nuevo": "Nuevo cliente",
 	"/proveedores/nuevo": "Nuevo proveedor",
-	"/marcas": "Marcas",
-	"/proveedores": "Proveedores",
-	"/clientes": "Clientes",
-	"/usuarios": "Usuarios",
 };
 
 function NavGroup({
 	label,
 	items,
-	currentPath,
+	activeUrl,
 }: {
 	label: string;
-	items: DashboardNavItem[];
-	currentPath: string;
+	items: NavItem[];
+	activeUrl: string | undefined;
 }) {
 	const { setOpenMobile } = useSidebar();
 
@@ -111,15 +69,8 @@ function NavGroup({
 			<SidebarGroupContent>
 				<SidebarMenu>
 					{items.map((item) => (
-						<SidebarMenuItem key={item.title}>
-							<SidebarMenuButton
-								asChild
-								isActive={
-									item.isActive
-										? item.isActive(currentPath)
-										: currentPath === item.url
-								}
-							>
+						<SidebarMenuItem key={item.url}>
+							<SidebarMenuButton asChild isActive={item.url === activeUrl}>
 								<Link to={item.url} onClick={() => setOpenMobile(false)}>
 									<item.icon />
 									<span>{item.title}</span>
@@ -134,54 +85,12 @@ function NavGroup({
 }
 
 function DashboardSidebar({ currentPath }: { currentPath: string }) {
-	const { user, logout } = useAuth();
+	const { user, logout, can } = useAuth();
 	const { setOpenMobile } = useSidebar();
 
-	const navOperaciones: DashboardNavItem[] = [
-		...navOperacionesBase,
-		...(hasPermissionOrSystemAdmin(
-			user?.permissions,
-			PERMISSION_KEYS.INVENTORY_MOVEMENTS_READ,
-			user?.role?.slug,
-		)
-			? [
-					{
-						title: "Movimientos",
-						url: "/inventario/movements",
-						icon: IconChartBar,
-					},
-				]
-			: []),
-	];
-
-	const navReportes: DashboardNavItem[] = [
-		...(hasPermissionOrSystemAdmin(
-			user?.permissions,
-			PERMISSION_KEYS.USERS_READ,
-			user?.role?.slug,
-		)
-			? [{ title: "Usuarios", url: "/usuarios", icon: IconUsers }]
-			: []),
-	];
-
-	const navCatalogo: DashboardNavItem[] = [
-		...navCatalogoBase,
-		...(hasPermissionOrSystemAdmin(
-			user?.permissions,
-			PERMISSION_KEYS.BRANDS_READ,
-			user?.role?.slug,
-		)
-			? [{ title: "Marcas", url: "/marcas", icon: IconTag }]
-			: []),
-		...(hasPermissionOrSystemAdmin(
-			user?.permissions,
-			PERMISSION_KEYS.SUPPLIERS_READ,
-			user?.role?.slug,
-		)
-			? [{ title: "Proveedores", url: "/proveedores", icon: IconTruckDelivery }]
-			: []),
-		{ title: "Clientes", url: "/clientes", icon: IconUsers },
-	];
+	const items = getVisibleNavItems(can);
+	const groups = [...new Set(items.map((item) => item.group))];
+	const activeUrl = findNavItem(currentPath)?.url;
 
 	return (
 		<Sidebar>
@@ -207,21 +116,14 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 				</SidebarMenu>
 			</SidebarHeader>
 			<SidebarContent>
-				<NavGroup
-					label="Operaciones"
-					items={navOperaciones}
-					currentPath={currentPath}
-				/>
-				<NavGroup
-					label="Catalogo"
-					items={navCatalogo}
-					currentPath={currentPath}
-				/>
-				<NavGroup
-					label="Sistema"
-					items={navReportes}
-					currentPath={currentPath}
-				/>
+				{groups.map((group) => (
+					<NavGroup
+						key={group}
+						label={group}
+						items={items.filter((item) => item.group === group)}
+						activeUrl={activeUrl}
+					/>
+				))}
 			</SidebarContent>
 			<SidebarFooter>
 				<SidebarMenu>
@@ -239,7 +141,7 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 											{user?.fullName ?? "Cargando..."}
 										</span>
 										<span className="text-xs text-muted-foreground">
-											{user?.email ?? ""}
+											{user?.role.name ?? ""}
 										</span>
 									</div>
 								</SidebarMenuButton>
@@ -265,7 +167,10 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 export function DashboardLayout({ children }: { children: ReactNode }) {
 	const location = useLocation();
 	const currentPath = location.pathname;
-	const pageTitle = pageTitles[currentPath] ?? "A&V Comercial";
+	const pageTitle =
+		subPageTitles[currentPath] ??
+		findNavItem(currentPath)?.title ??
+		"A&V Comercial";
 
 	return (
 		<TooltipProvider>

@@ -10,7 +10,7 @@ import { loginSchema } from "../types/schema.js";
 const ROLE_DASHBOARD_MAP: Record<string, string> = {
 	ADMIN: "/",
 	SELLER: "/",
-	INVENTORY: "/inventario/stock",
+	INVENTORY: "/inventario/existencias",
 	BILLING: "/",
 };
 

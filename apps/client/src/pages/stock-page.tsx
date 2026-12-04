@@ -35,7 +35,7 @@ export function StockPage() {
 	const { user } = useAuth();
 	const canViewCost = hasPermissionOrSystemAdmin(
 		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_UPDATE,
+		PERMISSION_KEYS.PRODUCTS_VIEW_COST,
 		user?.role?.slug,
 	);
 
