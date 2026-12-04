@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
 	Table,
 	TableBody,
@@ -46,15 +48,42 @@ function UnitsChart({ bars }: { bars: NonNullable<ReportTable["bars"]> }) {
 }
 
 export function ReportResults({ report }: { report: GeneratedReport }) {
-	const { headers, kinds, rows, bars } = report.table;
+	const { headers, kinds } = report.table;
+	const { label, previewRows } = REPORTS[report.type];
+	// Keyed by generation, so a new report starts collapsed again.
+	const generation = `${report.type}|${report.period.from}|${report.period.to}|${report.generatedAt}`;
+	const [expanded, setExpanded] = useState<string | null>(null);
+	const total = report.table.rows.length;
+	const shown =
+		previewRows && expanded !== generation
+			? Math.min(previewRows, total)
+			: total;
+	const rows = report.table.rows.slice(0, shown);
+	const bars = report.table.bars?.slice(0, shown);
 	return (
 		<section className="flex min-w-0 flex-col gap-4">
 			<div>
-				<h2 className="text-lg font-semibold">{REPORTS[report.type].label}</h2>
+				<h2 className="text-lg font-semibold">{label}</h2>
 				<p className="text-muted-foreground text-sm">
 					{formatPeriod(report.period)}
 				</p>
 			</div>
+
+			{shown < total && (
+				<div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+					<p className="text-sm">
+						Mostrando {shown} de {total}. Exportar e imprimir incluyen todos.
+					</p>
+					<Button
+						type="button"
+						variant="outline"
+						className="h-11 cursor-pointer md:h-9"
+						onClick={() => setExpanded(generation)}
+					>
+						Ver todos
+					</Button>
+				</div>
+			)}
 
 			{rows.length === 0 ? (
 				<p className="text-muted-foreground rounded-lg border py-10 text-center text-sm">

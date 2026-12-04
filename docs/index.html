@@ -769,7 +769,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
 <p>Solo el administrador. Todos exigen un periodo <code>from</code> y <code>to</code> (<code>YYYY-MM-DD</code>, hora de Nicaragua, ambos inclusivos). Responden <code>{ "data": [...] }</code> sin paginar; un periodo sin datos responde <code>{ "data": [] }</code>. Montos sin IVA.</p>
 <div class="table-wrap"><table>
 <tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
-<tr><td class="m GET">GET</td><td><code>/api/reports/product-movement</code></td><td><code>reports:read</code></td><td>Productos más o menos vendidos. Query extra: <code>order</code> (<code>top</code> por defecto, o <code>bottom</code>), <code>limit</code> (20 por defecto, máximo 100).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/reports/product-movement</code></td><td><code>reports:read</code></td><td>Productos más o menos vendidos. Query extra: <code>order</code> (<code>top</code> por defecto, o <code>bottom</code>), <code>limit</code> (20 por defecto, hasta 2000, o <code>all</code> para la lista completa; con <code>bottom</code>, <code>all</code> trae cada producto activo aunque no tenga ventas).</td></tr>
 <tr><td class="m GET">GET</td><td><code>/api/reports/sales-by-seller</code></td><td><code>reports:read</code></td><td>Ventas por vendedor en el periodo.</td></tr>
 <tr><td class="m GET">GET</td><td><code>/api/reports/roi-by-entry</code></td><td><code>reports:read</code></td><td>Recuperación de la inversión por entrada de inventario (FIFO). Query extra: <code>productId</code> (solo las líneas de ese producto en cada entrada).</td></tr>
 </table></div>

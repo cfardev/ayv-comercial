@@ -86,6 +86,60 @@ describe("ReportResults", () => {
 		expect(bars).toEqual(["100%", "25%"]);
 	});
 
+	it("BR-RPT-01: «menos vendidos» shows 20 rows, says «Mostrando 20 de N» and «Ver todos» lists them all", () => {
+		render({
+			type: "bottom-products",
+			period,
+			generatedAt: 0,
+			table: REPORTS["bottom-products"].toTable(
+				Array.from({ length: 45 }, (_, i) => ({
+					productId: `p-${i}`,
+					barcode: `75${i}`,
+					productName: `Producto ${i}`,
+					brandName: "Mabe",
+					unitsSold: 0,
+					revenue: "0.00",
+				})),
+			),
+		});
+
+		const bodyRows = () => container.querySelectorAll("tbody tr").length;
+		const barCount = () => container.querySelectorAll("figure li").length;
+		expect(bodyRows()).toBe(20);
+		expect(barCount()).toBe(20);
+		expect(container.textContent).toContain("Mostrando 20 de 45");
+
+		const showAll = Array.from(container.querySelectorAll("button")).find(
+			(button) => button.textContent === "Ver todos",
+		);
+		flushSync(() => showAll?.click());
+
+		expect(bodyRows()).toBe(45);
+		expect(barCount()).toBe(45);
+		expect(container.textContent).not.toContain("Mostrando");
+	});
+
+	it("shows no notice when the products fit in the preview", () => {
+		render({
+			type: "bottom-products",
+			period,
+			generatedAt: 0,
+			table: REPORTS["bottom-products"].toTable([
+				{
+					productId: "p-1",
+					barcode: "7501",
+					productName: "Abanico",
+					brandName: "Mabe",
+					unitsSold: 0,
+					revenue: "0.00",
+				},
+			]),
+		});
+
+		expect(container.textContent).not.toContain("Mostrando");
+		expect(container.querySelector("button")).toBeNull();
+	});
+
 	it("draws no chart for sales by seller", () => {
 		render({
 			type: "sales-by-seller",

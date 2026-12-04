@@ -22,11 +22,11 @@ describe("fetchReport", () => {
 	it.each([
 		[
 			"top-products",
-			"/api/reports/product-movement?order=top&from=2026-03-01&to=2026-03-31",
+			"/api/reports/product-movement?order=top&limit=all&from=2026-03-01&to=2026-03-31",
 		],
 		[
 			"bottom-products",
-			"/api/reports/product-movement?order=bottom&from=2026-03-01&to=2026-03-31",
+			"/api/reports/product-movement?order=bottom&limit=all&from=2026-03-01&to=2026-03-31",
 		],
 		[
 			"sales-by-seller",

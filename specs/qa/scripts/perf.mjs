@@ -28,8 +28,8 @@ await measure("Listado de ventas ADMIN (GET /api/sales)", () => api(T.admin, "GE
 await measure("Búsqueda de factura por número (GET /api/invoices?number)", (i) => api(T.bill, "GET", `/api/invoices?number=${1000 + i}`));
 await measure("Kardex (GET /api/inventory-movements)", () => api(T.inv, "GET", "/api/inventory-movements?limit=10"));
 await measure("Alertas (GET /api/alerts/low-stock)", () => api(T.inv, "GET", "/api/alerts/low-stock"));
-await measure("Reporte más vendidos, 1 año", () => api(T.admin, "GET", `/api/reports/product-movement?order=top&from=${yearAgo}&to=${today}`));
-await measure("Reporte menos vendidos, 1 año", () => api(T.admin, "GET", `/api/reports/product-movement?order=bottom&from=${yearAgo}&to=${today}`));
+await measure("Reporte más vendidos, 1 año, lista completa", () => api(T.admin, "GET", `/api/reports/product-movement?order=top&limit=all&from=${yearAgo}&to=${today}`));
+await measure("Reporte menos vendidos, 1 año, lista completa", () => api(T.admin, "GET", `/api/reports/product-movement?order=bottom&limit=all&from=${yearAgo}&to=${today}`));
 await measure("Reporte ventas por vendedor, 1 año", () => api(T.admin, "GET", `/api/reports/sales-by-seller?from=${yearAgo}&to=${today}`));
 await measure("Reporte ROI por entrada (FIFO), 1 año", () => api(T.admin, "GET", `/api/reports/roi-by-entry?from=${yearAgo}&to=${today}`));
 const n = (await q("select (select count(*) from products)::int p, (select count(*) from sales)::int s, (select count(*) from invoices)::int i"))[0];

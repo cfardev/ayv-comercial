@@ -19,8 +19,11 @@ node --input-type=module -e "import pg from '$SCRIPTS/node_modules/pg/lib/index.
 # Explicit DATABASE_URL: process env wins over the root .env (which points at production).
 (cd "$ROOT/apps/api" && DATABASE_URL="$QA_DATABASE_URL" npx prisma migrate deploy >/dev/null)
 (cd "$ROOT" && DATABASE_URL="$QA_DATABASE_URL" npx tsx apps/api/prisma/seed.ts >/dev/null)
-(cd "$ROOT" && DATABASE_URL="$QA_DATABASE_URL" PORT=$PORT_API NODE_ENV=production LOG_LEVEL=warn LOG_PRETTY=false LOG_AUTO_HTTP=false JWT_SECRET=qa-secret JWT_EXPIRATION=1d \
-	nohup node apps/api/dist/src/main.js > "$QA_WORK/api.log" 2>&1 & echo $! > "$QA_WORK/api.pid")
+# `&` must bind to node alone (not to `cd && …`), so $! is the API's own PID.
+cd "$ROOT"
+DATABASE_URL="$QA_DATABASE_URL" PORT=$PORT_API NODE_ENV=production LOG_LEVEL=warn LOG_PRETTY=false LOG_AUTO_HTTP=false JWT_SECRET=qa-secret JWT_EXPIRATION=1d \
+	nohup node apps/api/dist/src/main.js > "$QA_WORK/api.log" 2>&1 &
+echo $! > "$QA_WORK/api.pid"
 for _ in $(seq 1 60); do curl -s -o /dev/null "$QA_BASE/api" && break; sleep 0.5; done
 fail=0
 cd "$SCRIPTS"

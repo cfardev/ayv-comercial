@@ -79,9 +79,9 @@ export class ReportsService {
 				(a, b) =>
 					direction * (a.unitsSold - b.unitsSold) ||
 					a.productName.localeCompare(b.productName, "es"),
-			)
-			.slice(0, query.limit ?? DEFAULT_LIMIT);
-		return { data };
+			);
+		const limit = query.limit ?? DEFAULT_LIMIT;
+		return { data: limit === "all" ? data : data.slice(0, limit) };
 	}
 
 	/** BR-RPT-02: per seller, number of sales and their subtotal, discounts and total (no tax). Highest total first. */

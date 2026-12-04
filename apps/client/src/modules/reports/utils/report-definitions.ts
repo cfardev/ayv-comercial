@@ -32,12 +32,23 @@ function defineReport<Row>(report: {
 	rowId: (row: Row) => string;
 	columns: ReportColumn<Row>[];
 	bar?: (row: Row) => { label: string; value: number };
+	/** The screen shows this many rows until «Ver todos»; exports always take every row. */
+	previewRows?: number;
 }) {
-	const { label, endpoint, params = {}, rowId, columns, bar } = report;
+	const {
+		label,
+		endpoint,
+		params = {},
+		rowId,
+		columns,
+		bar,
+		previewRows,
+	} = report;
 	return {
 		label,
 		endpoint,
 		params,
+		previewRows,
 		toTable: (rows: Row[]): ReportTable => ({
 			headers: columns.map((column) => column.header),
 			kinds: columns.map((column) => column.kind),
@@ -54,7 +65,9 @@ const productReport = (label: string, order: "top" | "bottom") =>
 	defineReport<ProductMovementRow>({
 		label,
 		endpoint: "product-movement",
-		params: { order },
+		// BR-RPT-01: "bottom" lists every active product with 0 sales, so the whole list is fetched.
+		params: { order, limit: "all" },
+		previewRows: 20,
 		rowId: (row) => row.productId,
 		columns: [
 			{ header: "Código", value: (row) => row.barcode },

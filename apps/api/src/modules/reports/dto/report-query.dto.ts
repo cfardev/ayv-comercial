@@ -1,4 +1,4 @@
-import { Type } from "class-transformer";
+import { Transform } from "class-transformer";
 import {
 	IsDateString,
 	IsIn,
@@ -7,6 +7,7 @@ import {
 	IsString,
 	Max,
 	Min,
+	ValidateIf,
 } from "class-validator";
 
 /** Every report needs a period: whole days in Nicaragua time (D-16), both inclusive. */
@@ -27,17 +28,23 @@ export class ReportPeriodDto {
 export const MOVEMENT_ORDERS = ["top", "bottom"] as const;
 export type MovementOrder = (typeof MOVEMENT_ORDERS)[number];
 
+const MAX_MOVEMENT_LIMIT = 2000;
+
 export class ProductMovementQueryDto extends ReportPeriodDto {
 	@IsOptional()
 	@IsIn([...MOVEMENT_ORDERS], { message: "El orden debe ser top o bottom." })
 	order?: MovementOrder;
 
+	/** `all` returns every row: "bottom" lists every active product, however large the catalog. */
 	@IsOptional()
-	@Type(() => Number)
-	@IsInt()
-	@Min(1)
-	@Max(100, { message: "El límite máximo es 100." })
-	limit?: number;
+	@Transform(({ value }) => (value === "all" ? value : Number(value)))
+	@ValidateIf((query) => query.limit !== "all")
+	@IsInt({ message: "El límite debe ser un número entero o all." })
+	@Min(1, { message: "El límite mínimo es 1." })
+	@Max(MAX_MOVEMENT_LIMIT, {
+		message: `El límite máximo es ${MAX_MOVEMENT_LIMIT}, o all.`,
+	})
+	limit?: number | "all";
 }
 
 export class RoiByEntryQueryDto extends ReportPeriodDto {

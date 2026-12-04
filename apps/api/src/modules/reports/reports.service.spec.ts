@@ -142,6 +142,31 @@ describe("ReportsService", () => {
 			expect(limited.data).toHaveLength(3);
 		});
 
+		it('BR-RPT-01: limit above 100 and limit "all" return every active product, same order', async () => {
+			prisma.saleItem.groupBy.mockResolvedValue([]);
+			prisma.product.findMany.mockResolvedValue(
+				Array.from({ length: 1500 }, (_, i) =>
+					product(`p${i}`, `P ${String(i).padStart(4, "0")}`),
+				),
+			);
+
+			const some = await service.productMovement({
+				...PERIOD,
+				order: "bottom",
+				limit: 150,
+			});
+			const all = await service.productMovement({
+				...PERIOD,
+				order: "bottom",
+				limit: "all",
+			});
+
+			expect(some.data).toHaveLength(150);
+			expect(all.data).toHaveLength(1500);
+			expect(all.data.slice(0, 150)).toEqual(some.data);
+			expect(all.data.at(-1)?.productName).toBe("P 1499");
+		});
+
 		it("returns data: [] when nothing sold and no product qualifies", async () => {
 			prisma.saleItem.groupBy.mockResolvedValue([]);
 			prisma.product.findMany.mockResolvedValue([]);

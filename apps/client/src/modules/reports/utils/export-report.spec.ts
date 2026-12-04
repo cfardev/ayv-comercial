@@ -181,6 +181,25 @@ describe("exportReport", () => {
 		expect(sheet().at(-1)).toEqual(["Luis", 1, 800, 100, 700]);
 	});
 
+	it.each([
+		"pdf",
+		"excel",
+		"print",
+	] as const)("BR-RPT-01: «menos vendidos» goes to %s with every product, not the 20 on screen", (format) => {
+		vi.stubGlobal("open", vi.fn());
+		const products = Array.from({ length: 450 }, (_, i) => ({
+			...product,
+			productId: `p-${i}`,
+			unitsSold: 0,
+			revenue: "0.00",
+		}));
+
+		exportReport(format, generated("bottom-products", products));
+
+		const body = format === "excel" ? sheet().slice(5) : pdfTable().body;
+		expect(body).toHaveLength(450);
+	});
+
 	it("BR-RPT-03: an entry with no recovery date reads «No recuperado» with its %", () => {
 		exportReport("pdf", generated("roi-by-entry", [recovered, notRecovered]));
 

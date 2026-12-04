@@ -107,10 +107,26 @@ describe("report query validation", () => {
 		).resolves.toMatchObject({ productId: "prod-1" });
 	});
 
+	it.each([
+		["150", 150],
+		["2000", 2000],
+		["all", "all"],
+	])("BR-RPT-01: accepts product-movement limit=%s", async (limit, parsed) => {
+		await expect(
+			validate(ProductMovementQueryDto, {
+				from: "2026-03-01",
+				to: "2026-03-31",
+				limit,
+			}),
+		).resolves.toMatchObject({ limit: parsed });
+	});
+
 	it.each<Record<string, string>>([
 		{ order: "middle" },
 		{ limit: "0" },
-		{ limit: "101" },
+		{ limit: "2001" },
+		{ limit: "2.5" },
+		{ limit: "todos" },
 	])("rejects product-movement %o", async (extra) => {
 		await expect(
 			validate(ProductMovementQueryDto, {
