@@ -13,17 +13,23 @@ import {
 } from "@/components/ui/select";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { usePaginationState } from "@/hooks/use-pagination-state";
+import { useAuth } from "@/lib/auth-context.js";
+import { PERMISSION_KEYS } from "@/lib/permission-keys.js";
 import { CustomersTable } from "@/modules/customers/components/customers-table.js";
 import {
-	useActivateCustomer,
 	useCustomers,
 	useDeactivateCustomer,
+	useReactivateCustomer,
 } from "@/modules/customers/hooks/use-customers.js";
-import type { Customer } from "@/modules/customers/types/api.js";
+import {
+	CUSTOMER_TYPE_LABELS,
+	type Customer,
+	type CustomerType,
+} from "@/modules/customers/types/api.js";
 import { ConfirmDialog } from "@/modules/users/components/confirm-dialog.js";
 
 type StatusFilter = "ALL" | "true" | "false";
-type PersonTypeFilter = "ALL" | "NATURAL" | "JURIDICA";
+type TypeFilter = "ALL" | CustomerType;
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
 	{ value: "true", label: "Activos" },
@@ -31,38 +37,39 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 	{ value: "ALL", label: "Todos" },
 ];
 
-const personTypeOptions: { value: PersonTypeFilter; label: string }[] = [
-	{ value: "ALL", label: "Todos" },
-	{ value: "NATURAL", label: "Persona natural" },
-	{ value: "JURIDICA", label: "Persona jurídica" },
+const typeOptions: { value: TypeFilter; label: string }[] = [
+	{ value: "ALL", label: "Todos los tipos" },
+	{ value: "INDIVIDUAL", label: CUSTOMER_TYPE_LABELS.INDIVIDUAL },
+	{ value: "COMPANY", label: CUSTOMER_TYPE_LABELS.COMPANY },
 ];
 
 const DEBOUNCE_DELAY = 300;
 
 export function ClientesPage() {
 	const navigate = useNavigate();
+	const { can } = useAuth();
 	const [search, setSearch] = useState("");
 	const debouncedSearch = useDebounce(search, DEBOUNCE_DELAY);
 	const [status, setStatus] = useState<StatusFilter>("true");
-	const [personType, setPersonType] = useState<PersonTypeFilter>("ALL");
+	const [type, setType] = useState<TypeFilter>("ALL");
 	const { page, setPage, pageSize, setPageSize, resetPage } =
 		usePaginationState();
 	const [confirmDialog, setConfirmDialog] = useState<{
 		open: boolean;
 		customer: Customer | null;
-		action: "deactivate" | "activate" | null;
+		action: "deactivate" | "reactivate" | null;
 	}>({ open: false, customer: null, action: null });
 
 	const { data: customersData, isLoading: customersLoading } = useCustomers({
 		search: debouncedSearch || undefined,
-		personType: personType !== "ALL" ? personType : undefined,
-		isActive: status,
+		type: type !== "ALL" ? type : undefined,
+		status,
 		page,
 		limit: pageSize,
 	});
 
 	const deactivateCustomer = useDeactivateCustomer();
-	const activateCustomer = useActivateCustomer();
+	const reactivateCustomer = useReactivateCustomer();
 
 	const customers = customersData?.data ?? [];
 	const total = customersData?.total ?? 0;
@@ -76,8 +83,8 @@ export function ClientesPage() {
 		setConfirmDialog({ open: true, customer, action: "deactivate" });
 	}
 
-	function handleActivate(customer: Customer) {
-		setConfirmDialog({ open: true, customer, action: "activate" });
+	function handleReactivate(customer: Customer) {
+		setConfirmDialog({ open: true, customer, action: "reactivate" });
 	}
 
 	function handleConfirm() {
@@ -92,52 +99,55 @@ export function ClientesPage() {
 			return;
 		}
 
-		activateCustomer.mutate(customer.id, {
+		reactivateCustomer.mutate(customer.id, {
 			onSuccess: () =>
 				setConfirmDialog({ open: false, customer: null, action: null }),
 		});
 	}
 
 	const isConfirmLoading =
-		deactivateCustomer.isPending || activateCustomer.isPending;
+		deactivateCustomer.isPending || reactivateCustomer.isPending;
 
 	const confirmProps =
 		confirmDialog.action === "deactivate"
 			? {
 					title: "Desactivar cliente",
-					description: `¿Desactivar "${confirmDialog.customer?.fullName}"? Dejará de estar disponible para nuevas ventas.`,
+					description: `¿Desactivar "${confirmDialog.customer?.name}"? Dejará de estar disponible para nuevas ventas.`,
 					confirmLabel: "Desactivar",
 					variant: "destructive" as const,
 				}
 			: {
-					title: "Activar cliente",
-					description: `¿Activar "${confirmDialog.customer?.fullName}"? Volverá a estar disponible para nuevas ventas.`,
-					confirmLabel: "Activar",
+					title: "Reactivar cliente",
+					description: `¿Reactivar "${confirmDialog.customer?.name}"? Volverá a estar disponible para nuevas ventas.`,
+					confirmLabel: "Reactivar",
 					variant: "default" as const,
 				};
 
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
 					<p className="text-sm text-muted-foreground">
 						Gestiona el maestro de clientes para ventas y facturación.
 					</p>
 				</div>
-				<Button asChild className="cursor-pointer">
-					<Link to="/clientes/nuevo">
-						<IconPlus className="mr-2 h-4 w-4" />
-						Nuevo cliente
-					</Link>
-				</Button>
+				{can(PERMISSION_KEYS.CUSTOMERS_CREATE) ? (
+					<Button asChild className="cursor-pointer">
+						<Link to="/clientes/nuevo">
+							<IconPlus className="mr-2 h-4 w-4" />
+							Nuevo cliente
+						</Link>
+					</Button>
+				) : null}
 			</div>
 
 			<div className="flex flex-wrap gap-3">
-				<div className="relative min-w-[200px] flex-1">
+				<div className="relative w-full sm:min-w-[200px] sm:flex-1">
 					<IconSearch className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
-						placeholder="Buscar por nombre, razón social o identificación..."
+						placeholder="Nombre, cédula, RUC o teléfono"
+						aria-label="Buscar clientes"
 						value={search}
 						onChange={(event) => {
 							setSearch(event.target.value);
@@ -147,17 +157,20 @@ export function ClientesPage() {
 					/>
 				</div>
 				<Select
-					value={personType}
+					value={type}
 					onValueChange={(value) => {
-						setPersonType(value as PersonTypeFilter);
+						setType(value as TypeFilter);
 						resetPage();
 					}}
 				>
-					<SelectTrigger className="w-[180px] cursor-pointer">
-						<SelectValue placeholder="Tipo de persona" />
+					<SelectTrigger
+						className="w-[calc(50%-0.375rem)] cursor-pointer sm:w-[180px]"
+						aria-label="Tipo de cliente"
+					>
+						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
-						{personTypeOptions.map((option) => (
+						{typeOptions.map((option) => (
 							<SelectItem
 								key={option.value}
 								value={option.value}
@@ -175,7 +188,10 @@ export function ClientesPage() {
 						resetPage();
 					}}
 				>
-					<SelectTrigger className="w-[140px] cursor-pointer">
+					<SelectTrigger
+						className="w-[calc(50%-0.375rem)] cursor-pointer sm:w-[140px]"
+						aria-label="Estado"
+					>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -194,9 +210,17 @@ export function ClientesPage() {
 
 			<CustomersTable
 				customers={customers}
-				onEdit={handleEdit}
-				onDeactivate={handleDeactivate}
-				onActivate={handleActivate}
+				onEdit={can(PERMISSION_KEYS.CUSTOMERS_UPDATE) ? handleEdit : undefined}
+				onDeactivate={
+					can(PERMISSION_KEYS.CUSTOMERS_DEACTIVATE)
+						? handleDeactivate
+						: undefined
+				}
+				onReactivate={
+					can(PERMISSION_KEYS.CUSTOMERS_REACTIVATE)
+						? handleReactivate
+						: undefined
+				}
 				isLoading={customersLoading}
 			/>
 

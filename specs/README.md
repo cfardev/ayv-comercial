@@ -32,7 +32,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-003](tickets/T-003-roles-permissions-navigation.md) | Permisos de 4 roles, costos y menú | 0 | T-002 | no | done |
 | [T-004](tickets/T-004-auth-username-login.md) | Login con nombre de usuario | 1 | T-003 | sí | done |
 | [T-005](tickets/T-005-users-management.md) | Gestión de usuarios | 1 | T-004 | sí | todo |
-| [T-006](tickets/T-006-customers.md) | Gestión de clientes | 1 | T-003 | sí | in-progress |
+| [T-006](tickets/T-006-customers.md) | Gestión de clientes | 1 | T-003 | sí | done |
 | [T-007](tickets/T-007-suppliers.md) | Gestión de proveedores | 1 | T-003 | sí | done |
 | [T-008](tickets/T-008-products.md) | Gestión de productos | 1 | T-003 | sí | in-progress |
 | [T-009](tickets/T-009-stock-query.md) | Consulta de existencias | 1 | T-008 | sí | todo |

@@ -2,11 +2,9 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-	CustomerForm,
-	type CustomerFormSubmitData,
-} from "@/modules/customers/components/customer-form.js";
+import { CustomerForm } from "@/modules/customers/components/customer-form.js";
 import { useCreateCustomer } from "@/modules/customers/hooks/use-customers.js";
+import type { CustomerPayload } from "@/modules/customers/types/api.js";
 
 export function ClienteCreatePage() {
 	const navigate = useNavigate();
@@ -17,7 +15,7 @@ export function ClienteCreatePage() {
 		navigate("/clientes");
 	}
 
-	function onSubmit(data: CustomerFormSubmitData) {
+	function onSubmit(data: CustomerPayload) {
 		setFormError(null);
 		createCustomer.mutate(data, {
 			onSuccess: () => navigate("/clientes"),

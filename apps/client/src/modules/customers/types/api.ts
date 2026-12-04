@@ -1,11 +1,18 @@
+export type CustomerType = "INDIVIDUAL" | "COMPANY";
+
+export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
+	INDIVIDUAL: "Persona natural",
+	COMPANY: "Empresa",
+};
+
 export interface Customer {
 	id: string;
-	personType: "NATURAL" | "JURIDICA";
-	fullName: string;
-	taxId: string;
+	type: CustomerType;
+	name: string;
+	idCard: string | null;
+	ruc: string | null;
+	phone: string;
 	address: string | null;
-	phone: string | null;
-	email: string | null;
 	isActive: boolean;
 	createdAt: string;
 	updatedAt: string;
@@ -13,8 +20,8 @@ export interface Customer {
 
 export interface CustomerFilters {
 	search?: string;
-	personType?: "NATURAL" | "JURIDICA";
-	isActive?: "true" | "false" | "ALL";
+	type?: CustomerType;
+	status?: "true" | "false" | "ALL";
 	page?: number;
 	limit?: number;
 }
@@ -27,20 +34,11 @@ export interface PaginatedResponse<T> {
 	totalPages: number;
 }
 
-export interface CreateCustomerPayload {
-	personType: "NATURAL" | "JURIDICA";
-	fullName: string;
-	taxId: string;
-	address?: string;
-	phone?: string;
-	email?: string;
-}
-
-export interface UpdateCustomerPayload {
-	personType?: "NATURAL" | "JURIDICA";
-	fullName?: string;
-	taxId?: string;
-	address?: string;
-	phone?: string;
-	email?: string;
+export interface CustomerPayload {
+	type: CustomerType;
+	name: string;
+	idCard: string | null;
+	ruc: string | null;
+	phone: string;
+	address: string | null;
 }

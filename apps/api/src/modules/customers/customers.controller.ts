@@ -18,12 +18,10 @@ import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
 import { CustomersService } from "./customers.service.js";
 import { CreateCustomerDto } from "./dto/create-customer.dto.js";
 import { ListCustomersDto } from "./dto/list-customers.dto.js";
+import { SearchCustomersDto } from "./dto/search-customers.dto.js";
 import { UpdateCustomerDto } from "./dto/update-customer.dto.js";
-import { CustomerEntity } from "./entities/customer.entity.js";
-import type {
-	CustomerFilters,
-	PaginatedResult,
-} from "./interfaces/customer-filters.interface.js";
+import type { CustomerEntity } from "./entities/customer.entity.js";
+import type { PaginatedResult } from "./interfaces/customer-filters.interface.js";
 
 interface AuthenticatedRequest extends Request {
 	user: {
@@ -42,15 +40,14 @@ export class CustomersController {
 	async findAll(
 		@Query() query: ListCustomersDto,
 	): Promise<PaginatedResult<CustomerEntity>> {
-		const filters: CustomerFilters = {
-			search: query.search,
-			type: query.type as CustomerFilters["type"],
-			isActive: query.isActive as "true" | "false" | "ALL" | undefined,
-			page: query.page ? Number(query.page) : undefined,
-			limit: query.limit ? Number(query.limit) : undefined,
-		};
+		return this.customersService.findAll(query);
+	}
 
-		return this.customersService.findAll(filters);
+	// Declared before ":id" so "search" is not taken as an id.
+	@Get("search")
+	@RequirePermissions(PERMISSION_KEYS.CUSTOMERS_READ)
+	async search(@Query() query: SearchCustomersDto): Promise<CustomerEntity[]> {
+		return this.customersService.search(query.q);
 	}
 
 	@Get(":id")
@@ -79,7 +76,7 @@ export class CustomersController {
 		return this.customersService.update(id, dto, req.user.userId);
 	}
 
-	@Patch(":id/deactivate")
+	@Post(":id/deactivate")
 	@HttpCode(HttpStatus.OK)
 	@RequirePermissions(PERMISSION_KEYS.CUSTOMERS_DEACTIVATE)
 	async deactivate(
@@ -89,13 +86,13 @@ export class CustomersController {
 		return this.customersService.deactivate(id, req.user.userId);
 	}
 
-	@Patch(":id/activate")
+	@Post(":id/reactivate")
 	@HttpCode(HttpStatus.OK)
 	@RequirePermissions(PERMISSION_KEYS.CUSTOMERS_REACTIVATE)
-	async activate(
+	async reactivate(
 		@Param("id") id: string,
 		@Req() req: AuthenticatedRequest,
 	): Promise<CustomerEntity> {
-		return this.customersService.activate(id, req.user.userId);
+		return this.customersService.reactivate(id, req.user.userId);
 	}
 }

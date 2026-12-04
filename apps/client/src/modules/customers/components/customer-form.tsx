@@ -12,10 +12,16 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import type { Customer } from "../types/api.js";
+import {
+	CUSTOMER_TYPE_LABELS,
+	type Customer,
+	type CustomerPayload,
+	type CustomerType,
+} from "../types/api.js";
 import {
 	type CustomerFormValues,
 	customerFormSchema,
+	toCustomerPayload,
 } from "../types/schema.js";
 
 function PageFormFooter(props: ComponentPropsWithoutRef<"div">) {
@@ -27,19 +33,14 @@ function PageFormFooter(props: ComponentPropsWithoutRef<"div">) {
 	);
 }
 
-export interface CustomerFormSubmitData {
-	personType: "NATURAL" | "JURIDICA";
-	fullName: string;
-	taxId: string;
-	address?: string;
-	phone?: string;
-	email?: string;
+function FieldError({ message }: { message?: string }) {
+	return message ? <p className="text-sm text-destructive">{message}</p> : null;
 }
 
 export interface CustomerFormProps {
 	active: boolean;
 	customer?: Customer | null;
-	onSubmit: (data: CustomerFormSubmitData) => void;
+	onSubmit: (data: CustomerPayload) => void;
 	onCancel: () => void;
 	errorMessage?: string | null;
 	isLoading?: boolean;
@@ -60,10 +61,10 @@ export function CustomerForm({
 	const form = useForm<CustomerFormValues>({
 		resolver: zodResolver(customerFormSchema),
 		defaultValues: {
-			personType: "NATURAL",
-			fullName: "",
-			taxId: "",
-			email: "",
+			type: "INDIVIDUAL",
+			name: "",
+			idCard: "",
+			ruc: "",
 			phone: "",
 			address: "",
 		},
@@ -72,10 +73,10 @@ export function CustomerForm({
 	useEffect(() => {
 		if (active) {
 			form.reset({
-				personType: customer?.personType ?? "NATURAL",
-				fullName: customer?.fullName ?? "",
-				taxId: customer?.taxId ?? "",
-				email: customer?.email ?? "",
+				type: customer?.type ?? "INDIVIDUAL",
+				name: customer?.name ?? "",
+				idCard: customer?.idCard ?? "",
+				ruc: customer?.ruc ?? "",
 				phone: customer?.phone ?? "",
 				address: customer?.address ?? "",
 			});
@@ -88,129 +89,102 @@ export function CustomerForm({
 		}
 	}, [errorMessage, form]);
 
-	function normalizeOptionalText(value?: string) {
-		const trimmedValue = value?.trim();
-		return trimmedValue ? trimmedValue : undefined;
-	}
-
 	function handleSubmit(values: CustomerFormValues) {
 		form.clearErrors("root");
-		onSubmit({
-			personType: values.personType,
-			fullName: values.fullName,
-			taxId: values.taxId,
-			address: normalizeOptionalText(values.address),
-			phone: normalizeOptionalText(values.phone),
-			email: normalizeOptionalText(values.email),
-		});
+		onSubmit(toCustomerPayload(values));
 	}
 
-	const personType = form.watch("personType");
+	const type = form.watch("type");
+	const isCompany = type === "COMPANY";
+	const { errors } = form.formState;
 
 	return (
 		<form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
 			<div className="grid gap-4 sm:grid-cols-2">
 				<div className="space-y-2">
-					<Label htmlFor={`${idPrefix}-person-type`}>
-						Tipo de persona <span className="text-destructive">*</span>
+					<Label htmlFor={`${idPrefix}-type`}>
+						Tipo de cliente <span className="text-destructive">*</span>
 					</Label>
 					<Select
-						value={form.watch("personType")}
+						value={type}
 						onValueChange={(value) => {
-							form.setValue("personType", value as "NATURAL" | "JURIDICA");
-							form.setValue("taxId", "");
+							form.setValue("type", value as CustomerType);
+							form.clearErrors(["idCard", "ruc"]);
 						}}
 					>
 						<SelectTrigger
-							id={`${idPrefix}-person-type`}
-							className="cursor-pointer"
+							id={`${idPrefix}-type`}
+							className="w-full cursor-pointer"
 						>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="NATURAL" className="cursor-pointer">
-								Persona natural
-							</SelectItem>
-							<SelectItem value="JURIDICA" className="cursor-pointer">
-								Persona jurídica
-							</SelectItem>
+							{(["INDIVIDUAL", "COMPANY"] as const).map((value) => (
+								<SelectItem
+									key={value}
+									value={value}
+									className="cursor-pointer"
+								>
+									{CUSTOMER_TYPE_LABELS[value]}
+								</SelectItem>
+							))}
 						</SelectContent>
 					</Select>
-					{form.formState.errors.personType ? (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.personType.message}
-						</p>
-					) : null}
 				</div>
 
 				<div className="space-y-2">
-					<Label htmlFor={`${idPrefix}-full-name`}>
-						{personType === "NATURAL" ? "Nombre completo" : "Razón social"}{" "}
+					<Label htmlFor={`${idPrefix}-name`}>
+						{isCompany ? "Razón social" : "Nombre completo"}{" "}
 						<span className="text-destructive">*</span>
 					</Label>
 					<Input
-						id={`${idPrefix}-full-name`}
+						id={`${idPrefix}-name`}
 						placeholder={
-							personType === "NATURAL"
-								? "Ej. Juan Pérez"
-								: "Ej. Distribuidora ABC S.A."
+							isCompany ? "Ej. Distribuidora ABC S.A." : "Ej. Juan Pérez"
 						}
-						{...form.register("fullName")}
+						{...form.register("name")}
 					/>
-					{form.formState.errors.fullName ? (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.fullName.message}
-						</p>
-					) : null}
+					<FieldError message={errors.name?.message} />
 				</div>
 
+				{isCompany ? (
+					<div className="space-y-2">
+						<Label htmlFor={`${idPrefix}-ruc`}>
+							RUC <span className="text-destructive">*</span>
+						</Label>
+						<Input
+							id={`${idPrefix}-ruc`}
+							placeholder="Ej. J0310000000001"
+							className="uppercase placeholder:normal-case"
+							{...form.register("ruc")}
+						/>
+						<FieldError message={errors.ruc?.message} />
+					</div>
+				) : (
+					<div className="space-y-2">
+						<Label htmlFor={`${idPrefix}-id-card`}>Cédula</Label>
+						<Input
+							id={`${idPrefix}-id-card`}
+							placeholder="Ej. 001-010190-0001A"
+							className="uppercase placeholder:normal-case"
+							{...form.register("idCard")}
+						/>
+						<FieldError message={errors.idCard?.message} />
+					</div>
+				)}
+
 				<div className="space-y-2">
-					<Label htmlFor={`${idPrefix}-tax-id`}>
-						{personType === "NATURAL" ? "Cédula" : "RUC"}{" "}
-						<span className="text-destructive">*</span>
+					<Label htmlFor={`${idPrefix}-phone`}>
+						Teléfono <span className="text-destructive">*</span>
 					</Label>
-					<Input
-						id={`${idPrefix}-tax-id`}
-						placeholder={
-							personType === "NATURAL" ? "Ej. 1234567890" : "Ej. 1234567890001"
-						}
-						{...form.register("taxId")}
-					/>
-					{form.formState.errors.taxId ? (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.taxId.message}
-						</p>
-					) : null}
-				</div>
-
-				<div className="space-y-2">
-					<Label htmlFor={`${idPrefix}-phone`}>Teléfono</Label>
 					<Input
 						id={`${idPrefix}-phone`}
-						placeholder="Ej. 0999123456"
+						type="tel"
+						placeholder="Ej. 8888 7777"
 						{...form.register("phone")}
 					/>
-					{form.formState.errors.phone ? (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.phone.message}
-						</p>
-					) : null}
+					<FieldError message={errors.phone?.message} />
 				</div>
-			</div>
-
-			<div className="space-y-2">
-				<Label htmlFor={`${idPrefix}-email`}>Correo electrónico</Label>
-				<Input
-					id={`${idPrefix}-email`}
-					type="email"
-					placeholder="cliente@ejemplo.com"
-					{...form.register("email")}
-				/>
-				{form.formState.errors.email ? (
-					<p className="text-sm text-destructive">
-						{form.formState.errors.email.message}
-					</p>
-				) : null}
 			</div>
 
 			<div className="space-y-2">
@@ -218,18 +192,21 @@ export function CustomerForm({
 				<Input
 					id={`${idPrefix}-address`}
 					placeholder="Dirección del cliente"
+					aria-describedby={`${idPrefix}-address-hint`}
 					{...form.register("address")}
 				/>
-				{form.formState.errors.address ? (
-					<p className="text-sm text-destructive">
-						{form.formState.errors.address.message}
-					</p>
-				) : null}
+				<p
+					id={`${idPrefix}-address-hint`}
+					className="text-xs text-muted-foreground"
+				>
+					Necesaria para ventas con envío.
+				</p>
+				<FieldError message={errors.address?.message} />
 			</div>
 
-			{form.formState.errors.root ? (
+			{errors.root ? (
 				<div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-					{form.formState.errors.root.message}
+					{errors.root.message}
 				</div>
 			) : null}
 

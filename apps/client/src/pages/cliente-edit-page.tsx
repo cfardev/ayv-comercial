@@ -7,12 +7,12 @@ import {
 	useParams,
 } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-	CustomerForm,
-	type CustomerFormSubmitData,
-} from "@/modules/customers/components/customer-form.js";
+import { CustomerForm } from "@/modules/customers/components/customer-form.js";
 import { useUpdateCustomer } from "@/modules/customers/hooks/use-customers.js";
-import type { Customer } from "@/modules/customers/types/api.js";
+import type {
+	Customer,
+	CustomerPayload,
+} from "@/modules/customers/types/api.js";
 
 export function ClienteEditPage() {
 	const navigate = useNavigate();
@@ -33,7 +33,7 @@ export function ClienteEditPage() {
 		navigate("/clientes");
 	}
 
-	function onSubmit(data: CustomerFormSubmitData) {
+	function onSubmit(data: CustomerPayload) {
 		setFormError(null);
 		updateCustomer.mutate(
 			{ id: customerId, data },
@@ -61,7 +61,7 @@ export function ClienteEditPage() {
 						Editar cliente
 					</h1>
 					<p className="text-muted-foreground text-sm">
-						Modifica los datos de {customer.fullName}.
+						Modifica los datos de {customer.name}.
 					</p>
 				</div>
 			</div>

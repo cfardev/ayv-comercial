@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "@/lib/auth-fetch.js";
 import type {
-	CreateCustomerPayload,
 	Customer,
 	CustomerFilters,
+	CustomerPayload,
 	PaginatedResponse,
-	UpdateCustomerPayload,
 } from "../types/api.js";
 
 const API_BASE = "/api";
@@ -16,8 +15,8 @@ async function fetchCustomers(
 ): Promise<PaginatedResponse<Customer>> {
 	const params = new URLSearchParams();
 	if (filters.search) params.set("search", filters.search);
-	if (filters.personType) params.set("personType", filters.personType);
-	if (filters.isActive !== undefined) params.set("isActive", filters.isActive);
+	if (filters.type) params.set("type", filters.type);
+	if (filters.status) params.set("status", filters.status);
 	if (filters.page) params.set("page", String(filters.page));
 	if (filters.limit) params.set("limit", String(filters.limit));
 
@@ -34,7 +33,7 @@ async function fetchCustomers(
 	return response.json() as Promise<PaginatedResponse<Customer>>;
 }
 
-async function createCustomer(data: CreateCustomerPayload): Promise<Customer> {
+async function createCustomer(data: CustomerPayload): Promise<Customer> {
 	const response = await authFetch(`${API_BASE}/customers`, {
 		method: "POST",
 		body: JSON.stringify(data),
@@ -52,7 +51,7 @@ async function createCustomer(data: CreateCustomerPayload): Promise<Customer> {
 
 async function updateCustomer(
 	id: string,
-	data: UpdateCustomerPayload,
+	data: CustomerPayload,
 ): Promise<Customer> {
 	const response = await authFetch(`${API_BASE}/customers/${id}`, {
 		method: "PATCH",
@@ -71,7 +70,7 @@ async function updateCustomer(
 
 async function deactivateCustomer(id: string): Promise<Customer> {
 	const response = await authFetch(`${API_BASE}/customers/${id}/deactivate`, {
-		method: "PATCH",
+		method: "POST",
 	});
 
 	if (!response.ok) {
@@ -84,9 +83,9 @@ async function deactivateCustomer(id: string): Promise<Customer> {
 	return response.json() as Promise<Customer>;
 }
 
-async function activateCustomer(id: string): Promise<Customer> {
-	const response = await authFetch(`${API_BASE}/customers/${id}/activate`, {
-		method: "PATCH",
+async function reactivateCustomer(id: string): Promise<Customer> {
+	const response = await authFetch(`${API_BASE}/customers/${id}/reactivate`, {
+		method: "POST",
 	});
 
 	if (!response.ok) {
@@ -119,7 +118,7 @@ export function useCreateCustomer() {
 export function useUpdateCustomer() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: ({ id, data }: { id: string; data: UpdateCustomerPayload }) =>
+		mutationFn: ({ id, data }: { id: string; data: CustomerPayload }) =>
 			updateCustomer(id, data),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: customersQueryKeyRoot });
@@ -137,10 +136,10 @@ export function useDeactivateCustomer() {
 	});
 }
 
-export function useActivateCustomer() {
+export function useReactivateCustomer() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: activateCustomer,
+		mutationFn: reactivateCustomer,
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: customersQueryKeyRoot });
 		},

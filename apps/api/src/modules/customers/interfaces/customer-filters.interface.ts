@@ -3,7 +3,7 @@ import type { CustomerType } from "../../../../generated/prisma/client.js";
 export interface CustomerFilters {
 	search?: string;
 	type?: CustomerType;
-	isActive?: "true" | "false" | "ALL";
+	status?: "true" | "false" | "ALL";
 	page?: number;
 	limit?: number;
 }

@@ -4,96 +4,135 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common";
-import type { Customer, Prisma } from "../../../generated/prisma/client.js";
+import {
+	type Customer,
+	CustomerType,
+	type Prisma,
+} from "../../../generated/prisma/client.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
-import { CreateCustomerDto } from "./dto/create-customer.dto.js";
-import { UpdateCustomerDto } from "./dto/update-customer.dto.js";
-import { CustomerEntity } from "./entities/customer.entity.js";
+import type { CreateCustomerDto } from "./dto/create-customer.dto.js";
+import type { UpdateCustomerDto } from "./dto/update-customer.dto.js";
+import type { CustomerEntity } from "./entities/customer.entity.js";
 import type {
 	CustomerFilters,
 	PaginatedResult,
 } from "./interfaces/customer-filters.interface.js";
 
+const ID_CARD_PATTERN = /^(\d{3})-?(\d{6})-?(\d{4})([A-Z])$/;
+const RUC_PATTERN = /^[A-Z0-9]{14}$/;
+const SEARCH_LIMIT = 10;
+
+/** Nicaraguan cédula as 000-000000-0000X, or null when the input does not match. */
+function normalizeIdCard(value: string): string | null {
+	const match = ID_CARD_PATTERN.exec(value.toUpperCase());
+	return match ? `${match[1]}-${match[2]}-${match[3]}${match[4]}` : null;
+}
+
+/** Keeps only the identity field that belongs to the type, normalized. */
+function resolveIdentity(
+	type: CustomerType,
+	idCard: string | null,
+	ruc: string | null,
+): Pick<Customer, "idCard" | "ruc"> {
+	if (type === CustomerType.COMPANY) {
+		if (!ruc) {
+			throw new BadRequestException("El RUC es obligatorio para empresas");
+		}
+		const normalizedRuc = ruc.toUpperCase();
+		if (!RUC_PATTERN.test(normalizedRuc)) {
+			throw new BadRequestException(
+				"El RUC debe tener 14 caracteres alfanuméricos",
+			);
+		}
+		return { idCard: null, ruc: normalizedRuc };
+	}
+
+	if (!idCard) return { idCard: null, ruc: null };
+	const normalizedIdCard = normalizeIdCard(idCard);
+	if (!normalizedIdCard) {
+		throw new BadRequestException(
+			"La cédula debe tener el formato 000-000000-0000X",
+		);
+	}
+	return { idCard: normalizedIdCard, ruc: null };
+}
+
+/** Maps a unique violation on id_card / ruc to 409; each type stores only one of them. */
+async function conflictOnDuplicate(
+	type: CustomerType,
+	write: () => Promise<Customer>,
+): Promise<Customer> {
+	try {
+		return await write();
+	} catch (err: unknown) {
+		const code =
+			typeof err === "object" && err !== null && "code" in err
+				? err.code
+				: undefined;
+		if (code === "P2002") {
+			throw new ConflictException(
+				type === CustomerType.COMPANY
+					? "Ya existe un cliente con ese RUC"
+					: "Ya existe un cliente con esa cédula",
+			);
+		}
+		throw err;
+	}
+}
+
+function searchWhere(term: string | undefined): Prisma.CustomerWhereInput {
+	const q = term?.trim();
+	if (!q) return {};
+
+	const OR: Prisma.CustomerWhereInput[] = [
+		{ name: { contains: q, mode: "insensitive" } },
+		{ idCard: { contains: q, mode: "insensitive" } },
+		{ ruc: { contains: q, mode: "insensitive" } },
+		{ phone: { contains: q } },
+	];
+	// A full cédula typed without dashes still finds the stored, dashed one.
+	const idCard = normalizeIdCard(q);
+	if (idCard) OR.push({ idCard });
+	return { OR };
+}
+
 @Injectable()
 export class CustomersService {
 	constructor(private readonly prisma: PrismaService) {}
 
-	private toEntity(row: Customer): CustomerEntity {
-		return row;
-	}
-
-	private normalizeOptional(value?: string | null): string | null | undefined {
-		if (value === undefined) return undefined;
-		if (value === null) return null;
-		const trimmed = value.trim();
-		return trimmed.length > 0 ? trimmed : null;
-	}
-
-	// TODO(T-006): id card / RUC format rules and normalization.
-	private async assertIdentityUnique(
-		idCard: string | null | undefined,
-		ruc: string | null | undefined,
-		excludeId?: string,
-	): Promise<void> {
-		const OR: Prisma.CustomerWhereInput[] = [];
-		if (idCard) OR.push({ idCard: { equals: idCard, mode: "insensitive" } });
-		if (ruc) OR.push({ ruc: { equals: ruc, mode: "insensitive" } });
-		if (OR.length === 0) return;
-
-		const existing = await this.prisma.customer.findFirst({
-			where: { OR, ...(excludeId ? { id: { not: excludeId } } : {}) },
-		});
-
-		if (existing) {
-			throw new ConflictException("Ya existe un cliente con esa cédula o RUC.");
-		}
-	}
-
 	async findAll(
 		filters: CustomerFilters,
 	): Promise<PaginatedResult<CustomerEntity>> {
-		const page = Math.max(1, filters.page ?? 1);
-		const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
-		const skip = (page - 1) * limit;
-		const rawIsActive = filters.isActive ?? "true";
+		const page = filters.page ?? 1;
+		const limit = filters.limit ?? 10;
+		const status = filters.status ?? "true";
 
-		const where: Prisma.CustomerWhereInput = {};
+		const where: Prisma.CustomerWhereInput = {
+			...searchWhere(filters.search),
+			...(filters.type ? { type: filters.type } : {}),
+			...(status !== "ALL" ? { isActive: status === "true" } : {}),
+		};
 
-		if (filters.search?.trim()) {
-			const term = filters.search.trim();
-			where.OR = [
-				{ name: { contains: term, mode: "insensitive" } },
-				{ idCard: { contains: term, mode: "insensitive" } },
-				{ ruc: { contains: term, mode: "insensitive" } },
-				{ phone: { contains: term, mode: "insensitive" } },
-			];
-		}
-
-		if (filters.type) {
-			where.type = filters.type;
-		}
-
-		if (rawIsActive !== "ALL") {
-			where.isActive = rawIsActive === "true";
-		}
-
-		const [rows, total] = await Promise.all([
+		const [data, total] = await Promise.all([
 			this.prisma.customer.findMany({
 				where,
-				skip,
+				skip: (page - 1) * limit,
 				take: limit,
 				orderBy: { name: "asc" },
 			}),
 			this.prisma.customer.count({ where }),
 		]);
 
-		return {
-			data: rows.map((row) => this.toEntity(row)),
-			total,
-			page,
-			limit,
-			totalPages: Math.ceil(total / limit),
-		};
+		return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+	}
+
+	/** Lightweight lookup for the customer picker in sales: active only. */
+	search(q: string | undefined): Promise<CustomerEntity[]> {
+		return this.prisma.customer.findMany({
+			where: { ...searchWhere(q), isActive: true },
+			take: SEARCH_LIMIT,
+			orderBy: { name: "asc" },
+		});
 	}
 
 	async findOne(id: string): Promise<CustomerEntity> {
@@ -102,28 +141,30 @@ export class CustomersService {
 			throw new NotFoundException(`Cliente con id "${id}" no encontrado.`);
 		}
 
-		return this.toEntity(customer);
+		return customer;
 	}
 
 	async create(
 		dto: CreateCustomerDto,
 		actorId: string,
 	): Promise<CustomerEntity> {
-		const idCard = this.normalizeOptional(dto.idCard) ?? null;
-		const ruc = this.normalizeOptional(dto.ruc) ?? null;
-		await this.assertIdentityUnique(idCard, ruc);
+		const identity = resolveIdentity(
+			dto.type,
+			dto.idCard || null,
+			dto.ruc || null,
+		);
 
-		const customer = await this.prisma.customer.create({
-			data: {
-				type: dto.type,
-				name: dto.name.trim(),
-				idCard,
-				ruc,
-				phone: dto.phone.trim(),
-				address: this.normalizeOptional(dto.address) ?? null,
-				isActive: true,
-			},
-		});
+		const customer = await conflictOnDuplicate(dto.type, () =>
+			this.prisma.customer.create({
+				data: {
+					type: dto.type,
+					name: dto.name,
+					...identity,
+					phone: dto.phone,
+					address: dto.address || null,
+				},
+			}),
+		);
 
 		await this.prisma.userAuditLog.create({
 			data: {
@@ -134,7 +175,7 @@ export class CustomersService {
 			},
 		});
 
-		return this.toEntity(customer);
+		return customer;
 	}
 
 	async update(
@@ -142,28 +183,26 @@ export class CustomersService {
 		dto: UpdateCustomerDto,
 		actorId: string,
 	): Promise<CustomerEntity> {
-		const existing = await this.prisma.customer.findUnique({ where: { id } });
-		if (!existing) {
-			throw new NotFoundException(`Cliente con id "${id}" no encontrado.`);
-		}
+		const existing = await this.findOne(id);
+		const type = dto.type ?? existing.type;
+		const identity = resolveIdentity(
+			type,
+			dto.idCard === undefined ? existing.idCard : dto.idCard || null,
+			dto.ruc === undefined ? existing.ruc : dto.ruc || null,
+		);
 
-		const idCard = this.normalizeOptional(dto.idCard);
-		const ruc = this.normalizeOptional(dto.ruc);
-		await this.assertIdentityUnique(idCard, ruc, id);
-
-		const updated = await this.prisma.customer.update({
-			where: { id },
-			data: {
-				...(dto.type !== undefined ? { type: dto.type } : {}),
-				...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-				...(idCard !== undefined ? { idCard } : {}),
-				...(ruc !== undefined ? { ruc } : {}),
-				...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
-				...(dto.address !== undefined
-					? { address: this.normalizeOptional(dto.address) }
-					: {}),
-			},
-		});
+		const updated = await conflictOnDuplicate(type, () =>
+			this.prisma.customer.update({
+				where: { id },
+				data: {
+					type,
+					name: dto.name,
+					...identity,
+					phone: dto.phone,
+					address: dto.address === undefined ? undefined : dto.address || null,
+				},
+			}),
+		);
 
 		await this.prisma.userAuditLog.create({
 			data: {
@@ -174,23 +213,14 @@ export class CustomersService {
 			},
 		});
 
-		return this.toEntity(updated);
+		return updated;
 	}
 
 	async deactivate(id: string, actorId: string): Promise<CustomerEntity> {
-		const existing = await this.prisma.customer.findUnique({ where: { id } });
-		if (!existing) {
-			throw new NotFoundException(`Cliente con id "${id}" no encontrado.`);
-		}
-
+		const existing = await this.findOne(id);
 		if (!existing.isActive) {
 			throw new BadRequestException("El cliente ya está inactivo.");
 		}
-
-		// Check if customer has associated sales (for warning purposes)
-		const salesCount = await this.prisma.sale.count({
-			where: { customerId: id },
-		});
 
 		const updated = await this.prisma.customer.update({
 			where: { id },
@@ -202,19 +232,15 @@ export class CustomersService {
 				userId: actorId,
 				actorId,
 				action: "CUSTOMER_DEACTIVATED",
-				details: { customerId: id, salesCount },
+				details: { customerId: id },
 			},
 		});
 
-		return this.toEntity(updated);
+		return updated;
 	}
 
-	async activate(id: string, actorId: string): Promise<CustomerEntity> {
-		const existing = await this.prisma.customer.findUnique({ where: { id } });
-		if (!existing) {
-			throw new NotFoundException(`Cliente con id "${id}" no encontrado.`);
-		}
-
+	async reactivate(id: string, actorId: string): Promise<CustomerEntity> {
+		const existing = await this.findOne(id);
 		if (existing.isActive) {
 			throw new BadRequestException("El cliente ya está activo.");
 		}
@@ -228,11 +254,11 @@ export class CustomersService {
 			data: {
 				userId: actorId,
 				actorId,
-				action: "CUSTOMER_ACTIVATED",
+				action: "CUSTOMER_REACTIVATED",
 				details: { customerId: id },
 			},
 		});
 
-		return this.toEntity(updated);
+		return updated;
 	}
 }
