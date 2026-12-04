@@ -2,7 +2,6 @@ import { IconPhoto, IconTrash, IconUpload } from "@tabler/icons-react";
 import { useCallback, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
-import { getAccessToken } from "@/lib/auth-fetch.js";
 import { useUploadThing } from "@/lib/uploadthing.js";
 import { cn } from "@/lib/utils.js";
 
@@ -32,12 +31,6 @@ export function ProductImageDropzone({
 	const [error, setError] = useState<string | null>(null);
 
 	const { startUpload, isUploading } = useUploadThing("productImages", {
-		headers: () => {
-			const token = getAccessToken();
-			const h: Record<string, string> = {};
-			if (token) h.Authorization = `Bearer ${token}`;
-			return h;
-		},
 		onUploadError: (err) => {
 			setError(err.message);
 		},

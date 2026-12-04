@@ -1,7 +1,7 @@
 ---
 id: T-024
 title: Pulido del cliente (bundle, build local y 401 de UploadThing en consola)
-status: todo
+status: done
 phase: 4
 depends_on: [T-021]
 parallel_safe: true
@@ -44,4 +44,15 @@ Tres detalles que el QA final (T-021) encontró y que no rompen ninguna función
 
 ## Notas de cierre
 
-_(Las llena el trabajador.)_
+- **Bundle** (`vite build`, sin comprimir / gzip, chunk que carga `index.html`):
+  - Antes, producción (`NODE_ENV=production`): 1.672,24 kB / 513,46 kB. Antes, con el `.env` de desarrollo: 2.352,21 kB / 620,13 kB, con Devtools.
+  - Después (con el `.env` de desarrollo): 494,53 kB / 152,70 kB. Ningún chunk pasa de 500 kB, así que Vite ya no avisa. Los más pesados se cargan solo al navegar: `jspdf.plugin.autotable` 421 kB, `export-table` (xlsx) 285 kB, `html2canvas` 201 kB y `uploadthing` 96 kB.
+- **Rutas perezosas** (`App.tsx`): todas las pantallas usan `React.lazy` con `Suspense fallback={null}` dentro del layout, así que el menú se queda mientras carga la pantalla. `DashboardHomePage` se carga de entrada porque es la pantalla de llegada y solo suma ~10 kB. `LoginPage` también es perezosa: arrastra react-hook-form y zod, y cargarla de entrada subía el chunk a 591 kB. Fuera de "touches": una línea en `modules/auth/auth-flow.test.tsx` (`vi.dynamicImportSettled()`) para que el test espere el chunk del login.
+- **Build local**: el script `build` del cliente ahora es `tsc -b && NODE_ENV=production vite build`. Con `NODE_ENV` ya definido en el proceso, Vite ignora el `NODE_ENV=development` del `.env`. Railway no cambia: ya construía con `NODE_ENV=production`, y su comando de build y de arranque siguen igual. Con el `.env` de desarrollo: `grep -c "tsqd-"` = 0 en todos los `.js` y no aparece `jsxDEV`.
+- **401 de UploadThing**: `lib/uploadthing.ts` le pasa a `generateReactHelpers` un `fetch` (`uploadThingFetch`) que agrega `Authorization` solo cuando la URL es del mismo origen y su ruta es exactamente `/api/uploadthing`. UploadThing usa ese mismo `fetch` para el HEAD a sus servidores (`fetchEff(presigned.url)`), así que el filtro hace falta. Se quitó el `headers` de los dos dropzones. Test: `lib/uploadthing.test.ts`, 4 casos (agrega el token, conserva los headers, no lo manda a UploadThing ni a otro origen, no toca otras rutas).
+- **Verificación**:
+  - `pnpm run verify` en verde: API 344 tests, cliente 149.
+  - Base PostgreSQL local desechable (puerto 54375), migrada y sembrada: `e2e.mjs` 44/44 y `tour.mjs chromium full` 38/38, ya sin el filtro del 401. `productos`, `producto-nuevo`, `producto-editar` y `marcas` salen sin errores de consola.
+  - Subida real con el `UPLOADTHING_TOKEN` del `.env`, pasado solo por variable de entorno y con la API en modo dev de UploadThing. `/productos/nuevo` y `/marcas` suben la imagen y la muestran, sin errores de consola. `GET` y `POST /api/uploadthing` → 200 con token. `HEAD`/`PUT` a `sea1.ingest.uploadthing.com` sin token.
+  - Quedaron 2 imágenes de prueba de 1×1 px en la app de UploadThing; se pueden borrar desde su panel: `fZDSYWEztpNMHaAzHhBg5ueMrPEkOzYZh1wX2G6DovqAgsdm` y `fZDSYWEztpNMRNNeHDR0pwGbmNtWLoKhCueTP43lzJvy8gXF`.
+- **Problema ajeno al ticket**: `run-all.sh` no puede hacer el recorrido si el repo está bajo `.claude/worktrees/`. El `sendFile` de Express rechaza rutas con un segmento que empieza con punto, así que la API devuelve 404 en todas las rutas de la SPA menos `/`. Por eso el recorrido corrió con `vite preview` (que hace de proxy de `/api` a la API compilada) en lugar de la API sirviendo el build. En el checkout principal no pasa. No se tocó nada en producción.

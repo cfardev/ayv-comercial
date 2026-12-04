@@ -53,9 +53,7 @@ async function shot(name, user, path, { before, width = 375, screenshot = mode =
   const url = new URL(page.url()).pathname;
   if (screenshot) await page.screenshot({ path: `${OUT}/${name}.png` });
   else if (mode === "smoke" && ["venta-nueva", "facturacion", "reportes"].includes(name)) await page.screenshot({ path: `${OUT}/navegador-${kind}-${name}.png` });
-  // Known, cosmetic: UploadThing's route-config GET has no Authorization header (see qa-report).
-  const errs = page.errs.filter((e) => !(e.includes("401") && /productos\/|marcas/.test(path)));
-  const ok = sw <= cw && errs.length === 0;
+  const ok = sw <= cw && page.errs.length === 0;
   results.push({ name, user, path, landed: url, sw, cw, errs: [...page.errs], ok });
   console.log(`${ok ? "OK  " : "FAIL"} ${name.padEnd(28)} ${user.padEnd(10)} ${path} → ${url} scrollWidth=${sw}/${cw}${page.errs.length ? " errors=" + JSON.stringify(page.errs) : ""}`);
 }

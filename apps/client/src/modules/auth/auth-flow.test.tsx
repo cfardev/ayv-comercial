@@ -41,6 +41,8 @@ async function renderAt(path: string) {
 			</MemoryRouter>,
 		);
 	});
+	// Screens are lazy chunks (App.tsx); let them resolve before asserting.
+	await act(() => vi.dynamicImportSettled());
 }
 
 function typeInto(id: string, value: string) {
