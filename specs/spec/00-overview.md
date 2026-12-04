@@ -63,6 +63,7 @@ Decisiones tomadas con el equipo (03/12/2026) sobre lo que la monografía deja a
 | D-15 | Mayoreo: unidades por producto | El umbral de 3 unidades de BR-SAL-03 **suma las unidades del mismo producto en todas las líneas** de la venta (p. ej. 2 en Bodega 1 + 1 en Bodega 2 = 3). El límite de C$100 por unidad se sigue revisando por línea. |
 | D-16 | Zona horaria de los filtros de fecha | Las fechas «desde/hasta» (`YYYY-MM-DD`) se interpretan en **hora de Nicaragua (UTC−06:00)**: un día va de 00:00 a 23:59:59.999 hora local. Aplica a ventas, entradas, movimientos, facturas y reportes, con un único helper compartido en la API. |
 | D-17 | ROI filtrado por producto | Con `productId`, el reporte de ROI toma **solo las líneas de ese producto** en cada entrada (invertido y recuperado de ese producto), no la entrada completa. |
+| D-18 | Dirección de envío en la venta | Casilla **«Venta con envío»**, apagada por defecto; al marcarla aparece la dirección precargada con la del cliente (BR-SAL-09). Sin envío, `shippingAddress` queda `null`. |
 
 Supuestos propios (no preguntados, de bajo riesgo; se pueden cambiar):
 
