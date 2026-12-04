@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/components/protected-route";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardLayout } from "@/layouts/dashboard-layout";
+import { AlertsPage } from "@/pages/alerts-page.js";
 import { ClienteCreatePage } from "@/pages/cliente-create-page.js";
 import { ClienteEditPage } from "@/pages/cliente-edit-page.js";
 import { ClientesPage } from "@/pages/clientes-page.js";
@@ -41,6 +42,7 @@ function DashboardRoutes() {
 				<Route path="proveedores/:id/editar" element={<ProveedorEditPage />} />
 				<Route path="proveedores" element={<ProveedoresPage />} />
 				<Route path="usuarios" element={<UsersPage />} />
+				<Route path="alertas" element={<AlertsPage />} />
 				<Route path="*" element={<Navigate to="/" replace />} />
 			</Routes>
 		</DashboardLayout>

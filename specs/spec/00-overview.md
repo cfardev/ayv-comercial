@@ -59,6 +59,7 @@ Decisiones tomadas con el equipo (03/12/2026) sobre lo que la monografía deja a
 | D-11 | Ejecución de agentes | **Secuencial por defecto**; en paralelo solo los tickets que no se pisan (ver `specs/README.md`). |
 | D-12 | Commits | **Commit y push a `main` por ticket** después de verificar. Railway despliega cada avance. |
 | D-13 | Filtro de bodega en existencias | **Acota el filtro de estado**: «Sin existencias» + «Bodega 2» muestra los productos en 0 en Bodega 2. Sin estado elegido, el selector de bodega queda deshabilitado; cada fila muestra siempre las dos bodegas. |
+| D-14 | Dónde se define el umbral de alerta | **En Alertas**: botón «Definir umbral» en el encabezado de `/alertas` (buscador de productos) además de la acción en cada alerta. Solo ADMIN. |
 
 Supuestos propios (no preguntados, de bajo riesgo; se pueden cambiar):
 

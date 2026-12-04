@@ -21,7 +21,7 @@ type StockProductRow = Prisma.ProductGetPayload<{
  * OUT at 0; LOW when 0 < quantity ≤ threshold (threshold > 0, BR-ALR-01); otherwise AVAILABLE.
  * `STATUS_SQL` below is the same rule for filtering; keep both in step.
  */
-function stockStatus(quantity: number, threshold: number): StockStatus {
+export function stockStatus(quantity: number, threshold: number): StockStatus {
 	if (quantity <= 0) return "OUT";
 	if (quantity <= threshold) return "LOW";
 	return "AVAILABLE";

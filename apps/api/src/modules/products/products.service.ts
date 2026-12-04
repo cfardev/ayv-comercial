@@ -483,6 +483,20 @@ export class ProductsService {
 		return this.findOne(id, role);
 	}
 
+	/** Only ADMIN (`products:threshold`, BR-ALR-02); alerts read it at query time. */
+	async updateThreshold(
+		id: string,
+		lowStockThreshold: number,
+		role: string | undefined,
+	): Promise<ProductEntity> {
+		await this.findStatus(id);
+		await this.prisma.product.update({
+			where: { id },
+			data: { lowStockThreshold },
+		});
+		return this.findOne(id, role);
+	}
+
 	/** Changes price and/or cost and records the change in `PriceHistory`. */
 	async updatePricing(
 		id: string,

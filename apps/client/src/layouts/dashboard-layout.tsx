@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/lib/auth-context";
+import { LowStockBell } from "@/modules/alerts/components/low-stock-bell.js";
 import { findNavItem, getVisibleNavItems, type NavItem } from "./nav-items";
 
 function getInitials(fullName: string): string {
@@ -191,6 +192,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 						<div className="ml-auto">
 							<ModeToggle />
 						</div>
+						<LowStockBell />
 						<Button
 							variant="ghost"
 							size="sm"

@@ -16,6 +16,7 @@ import {
 	DOCS_PATH,
 	MONOREPO_ROOT_ENV_FILE,
 } from "./common/utils/monorepo-paths.js";
+import { AlertsModule } from "./modules/alerts/alerts.module.js";
 import { BrandsModule } from "./modules/brands/brands.module.js";
 import { CustomersModule } from "./modules/customers/customers.module.js";
 import { InventoryEntriesModule } from "./modules/inventory-entries/inventory-entries.module.js";
@@ -57,6 +58,7 @@ import { UsersModule } from "./modules/users/users.module.js";
 		SuppliersModule,
 		CustomersModule,
 		UploadthingModule,
+		AlertsModule,
 		ServeStaticModule.forRoot(
 			{
 				rootPath: DOCS_PATH,

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { getVisibleNavItems } from "@/layouts/nav-items";
 import { useAuth } from "@/lib/auth-context";
+import { LowStockWidget } from "@/modules/alerts/components/low-stock-widget.js";
 
 export function DashboardHomePage() {
 	const { user, can } = useAuth();
@@ -15,6 +16,8 @@ export function DashboardHomePage() {
 				</h1>
 				<p className="text-sm text-muted-foreground">Accesos rápidos</p>
 			</div>
+
+			<LowStockWidget />
 
 			<nav
 				aria-label="Accesos rápidos"

@@ -20,6 +20,7 @@ import {
 	ListProductsDto,
 	UpdatePricingDto,
 	UpdateProductDto,
+	UpdateThresholdDto,
 } from "./dto/index.js";
 import type { UpdatePricingResult } from "./entities/price-history.entity.js";
 import type {
@@ -149,5 +150,19 @@ export class ProductsController {
 		@Req() req: AuthenticatedRequest,
 	): Promise<UpdatePricingResult> {
 		return this.productsService.updatePricing(id, dto, req.user.userId);
+	}
+
+	@Patch(":id/threshold")
+	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_THRESHOLD)
+	async updateThreshold(
+		@Param("id") id: string,
+		@Body() dto: UpdateThresholdDto,
+		@Req() req: AuthenticatedRequest,
+	): Promise<ProductEntity> {
+		return this.productsService.updateThreshold(
+			id,
+			dto.lowStockThreshold,
+			req.user.roleSlug,
+		);
 	}
 }

@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from "@nestjs/common";
+import {
+	BadRequestException,
+	ConflictException,
+	NotFoundException,
+} from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma, UserRole } from "../../../generated/prisma/client.js";
@@ -288,6 +292,31 @@ describe("ProductsService", () => {
 			expect(prisma.sale.count.mock.calls[0][0].where.status).toEqual({
 				in: ["IN_PROGRESS", "PENDING_AUTHORIZATION"],
 			});
+		});
+	});
+
+	describe("updateThreshold", () => {
+		it("saves the threshold and returns the product", async () => {
+			prisma.product.findUnique
+				.mockResolvedValueOnce({ status: true })
+				.mockResolvedValueOnce(productRow({ lowStockThreshold: 5 }));
+
+			const result = await service.updateThreshold("prod-1", 5, UserRole.ADMIN);
+
+			expect(prisma.product.update).toHaveBeenCalledWith({
+				where: { id: "prod-1" },
+				data: { lowStockThreshold: 5 },
+			});
+			expect(result.lowStockThreshold).toBe(5);
+		});
+
+		it("a missing product → 404", async () => {
+			prisma.product.findUnique.mockResolvedValue(null);
+
+			await expect(
+				service.updateThreshold("nope", 5, UserRole.ADMIN),
+			).rejects.toBeInstanceOf(NotFoundException);
+			expect(prisma.product.update).not.toHaveBeenCalled();
 		});
 	});
 });

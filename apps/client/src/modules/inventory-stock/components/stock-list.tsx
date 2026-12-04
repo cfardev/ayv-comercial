@@ -29,7 +29,7 @@ function warrantyLabel(months: number): string {
 	return months === 1 ? "1 mes de garantía" : `${months} meses de garantía`;
 }
 
-function StockBadge({
+export function StockBadge({
 	stock,
 	withWarehouse,
 }: {
