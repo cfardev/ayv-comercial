@@ -8,7 +8,7 @@ interface LoginResponse {
 }
 
 interface LoginPayload {
-	email: string;
+	username: string;
 	password: string;
 }
 
@@ -21,7 +21,7 @@ async function loginRequest(payload: LoginPayload): Promise<LoginResponse> {
 
 	if (!res.ok) {
 		const data = await res.json().catch(() => ({}));
-		throw new Error(data.message ?? "Credenciales inv\u00e1lidas");
+		throw new Error(data.message ?? "No se pudo iniciar sesión");
 	}
 
 	return res.json();

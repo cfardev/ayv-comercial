@@ -6,7 +6,7 @@ import { ExtractJwt, Strategy } from "passport-jwt";
 
 export interface JwtPayload {
 	sub: string;
-	email: string;
+	username: string;
 	/** Stable role identifier (e.g. ADMIN). */
 	roleSlug: string;
 	/** @deprecated Use roleSlug; kept for older tokens. */
@@ -27,7 +27,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 		const roleSlug = payload.roleSlug ?? payload.roleName ?? "";
 		return {
 			userId: payload.sub,
-			email: payload.email,
+			username: payload.username,
 			roleSlug,
 			roleName: roleSlug,
 		};

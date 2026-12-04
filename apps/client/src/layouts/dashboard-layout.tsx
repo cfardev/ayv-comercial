@@ -9,6 +9,7 @@ import {
 	BreadcrumbList,
 	BreadcrumbPage,
 } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -152,7 +153,7 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 							>
 								<DropdownMenuItem onClick={logout} className="cursor-pointer">
 									<IconLogout data-icon="inline-start" />
-									Cerrar sesion
+									Cerrar sesión
 								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
@@ -167,6 +168,7 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 export function DashboardLayout({ children }: { children: ReactNode }) {
 	const location = useLocation();
 	const currentPath = location.pathname;
+	const { logout } = useAuth();
 	const pageTitle =
 		subPageTitles[currentPath] ??
 		findNavItem(currentPath)?.title ??
@@ -189,6 +191,16 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 						<div className="ml-auto">
 							<ModeToggle />
 						</div>
+						<Button
+							variant="ghost"
+							size="sm"
+							type="button"
+							aria-label="Cerrar sesión"
+							onClick={logout}
+						>
+							<IconLogout data-icon="inline-start" />
+							<span className="hidden sm:inline">Cerrar sesión</span>
+						</Button>
 					</header>
 					<main className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
 						{children}

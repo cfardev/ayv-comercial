@@ -6,7 +6,7 @@ import {
 import { JwtService } from "@nestjs/jwt";
 import bcrypt from "bcryptjs";
 import { PinoLogger } from "nestjs-pino";
-import type { UserRole } from "../../generated/prisma/client.js";
+import type { User } from "../../generated/prisma/client.js";
 import { userRoleToResponse } from "../common/constants/user-role-labels.js";
 import { PrismaService } from "../common/prisma/prisma.service.js";
 import type { LoginResponseDto } from "./dto/login-response.dto.js";
@@ -14,6 +14,9 @@ import { UserPermissionsService } from "./permissions/user-permissions.service.j
 
 const LOCKOUT_MINUTES = 15;
 const MAX_FAILED_ATTEMPTS = 5;
+// One message for unknown user and wrong password, so neither is revealed.
+const INVALID_CREDENTIALS_MESSAGE = "Usuario o contraseña incorrectos";
+const INACTIVE_USER_MESSAGE = "Usuario desactivado. Contacta al administrador.";
 
 @Injectable()
 export class AuthService {
@@ -26,30 +29,17 @@ export class AuthService {
 		this.logger.setContext(AuthService.name);
 	}
 
-	async validateUser(email: string, password: string, ip: string) {
-		const user = await this.prisma.user.findFirst({
-			where: {
-				email,
-			},
+	async validateUser(username: string, password: string, ip: string) {
+		const user = await this.prisma.user.findUnique({
+			where: { username },
 		});
 
 		if (!user) {
-			this.logger.warn({ email, ip }, "Login failed: user not found");
+			this.logger.warn({ username, ip }, "Login failed: user not found");
 			await this.prisma.loginAttempt.create({
 				data: { ip, success: false },
 			});
-			throw new UnauthorizedException("Credenciales inválidas");
-		}
-
-		if (user.status === "INACTIVE") {
-			this.logger.warn(
-				{ userId: user.id, ip },
-				"Login blocked: inactive account",
-			);
-			await this.prisma.loginAttempt.create({
-				data: { ip, userId: user.id, success: false },
-			});
-			throw new ForbiddenException("Cuenta inactiva");
+			throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
 		}
 
 		const now = new Date();
@@ -98,7 +88,19 @@ export class AuthService {
 			await this.prisma.loginAttempt.create({
 				data: { ip, userId: user.id, success: false },
 			});
-			throw new UnauthorizedException("Credenciales inválidas");
+			throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
+		}
+
+		// Checked after the password, so only someone who knows it learns the account is inactive.
+		if (user.status === "INACTIVE") {
+			this.logger.warn(
+				{ userId: user.id, ip },
+				"Login blocked: inactive account",
+			);
+			await this.prisma.loginAttempt.create({
+				data: { ip, userId: user.id, success: false },
+			});
+			throw new UnauthorizedException(INACTIVE_USER_MESSAGE);
 		}
 
 		if (user.failedAttempts > 0 || user.lockoutUntil) {
@@ -117,12 +119,7 @@ export class AuthService {
 	}
 
 	async login(
-		user: {
-			id: string;
-			fullName: string;
-			email: string;
-			role: UserRole;
-		},
+		user: Pick<User, "id" | "fullName" | "username" | "role">,
 		ip: string,
 	) {
 		await this.prisma.loginAttempt.create({
@@ -142,7 +139,7 @@ export class AuthService {
 
 		const payload = {
 			sub: user.id,
-			email: user.email,
+			username: user.username,
 			roleSlug: rolePayload.slug,
 			roleName: rolePayload.slug,
 		};
@@ -154,7 +151,7 @@ export class AuthService {
 			user: {
 				id: user.id,
 				fullName: user.fullName,
-				email: user.email,
+				username: user.username,
 				role: { name: rolePayload.name, slug: rolePayload.slug },
 				permissions,
 			},
@@ -183,7 +180,7 @@ export class AuthService {
 		return {
 			id: user.id,
 			fullName: user.fullName,
-			email: user.email,
+			username: user.username,
 			role: { name: rolePayload.name, slug: rolePayload.slug },
 			permissions,
 		};

@@ -28,6 +28,9 @@ export function LoginPage() {
 					</p>
 				</div>
 				<LoginFormComponent />
+				<p className="text-center text-sm text-muted-foreground">
+					¿Olvidaste tu contraseña? Pide al administrador que la restablezca.
+				</p>
 			</div>
 		</div>
 	);

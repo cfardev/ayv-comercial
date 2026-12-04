@@ -10,7 +10,7 @@ import {
 	UseGuards,
 } from "@nestjs/common";
 import type { Request } from "express";
-import type { UserRole } from "../../generated/prisma/client.js";
+import type { User } from "../../generated/prisma/client.js";
 import { USER_ROLE_LABELS } from "../common/constants/user-role-labels.js";
 import { AuthService } from "./auth.service.js";
 import { Public } from "./decorators/public.decorator.js";
@@ -33,12 +33,7 @@ export class AuthController {
 		@Body() _dto: LoginRequestDto,
 		@Req() req: Request,
 	): Promise<LoginResponseDto> {
-		const user = req.user as {
-			id: string;
-			fullName: string;
-			email: string;
-			role: UserRole;
-		};
+		const user = req.user as User;
 		const ip =
 			(req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ??
 			req.socket.remoteAddress ??

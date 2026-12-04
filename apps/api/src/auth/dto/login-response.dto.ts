@@ -1,7 +1,7 @@
 export class LoginResponseUserDto {
 	id!: string;
 	fullName!: string;
-	email!: string | null; // TODO(T-004): replace with username
+	username!: string;
 	role!: {
 		name: string;
 		slug: string;

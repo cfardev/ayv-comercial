@@ -7,13 +7,6 @@ import { useAuth } from "@/lib/auth-context";
 import type { LoginForm } from "../types/schema.js";
 import { loginSchema } from "../types/schema.js";
 
-const ROLE_DASHBOARD_MAP: Record<string, string> = {
-	ADMIN: "/",
-	SELLER: "/",
-	INVENTORY: "/inventario/existencias",
-	BILLING: "/",
-};
-
 export function LoginFormComponent() {
 	const { login } = useAuth();
 	const navigate = useNavigate();
@@ -28,12 +21,11 @@ export function LoginFormComponent() {
 
 	async function onSubmit(data: LoginForm) {
 		try {
-			const user = await login(data.email, data.password);
-			const redirectPath = ROLE_DASHBOARD_MAP[user.role.name] ?? "/";
-			navigate(redirectPath, { replace: true });
+			await login(data.username, data.password);
+			navigate("/", { replace: true });
 		} catch (err) {
 			const message =
-				err instanceof Error ? err.message : "Credenciales inválidas";
+				err instanceof Error ? err.message : "No se pudo iniciar sesión";
 			setError("root", { message });
 		}
 	}
@@ -41,19 +33,21 @@ export function LoginFormComponent() {
 	return (
 		<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
 			<div className="space-y-2">
-				<label htmlFor="email" className="text-sm font-medium leading-none">
-					Correo electrónico
+				<label htmlFor="username" className="text-sm font-medium leading-none">
+					Usuario
 				</label>
 				<Input
-					id="email"
-					type="email"
-					placeholder="admin@test.com"
-					autoComplete="email"
-					aria-invalid={!!errors.email}
-					{...register("email")}
+					id="username"
+					type="text"
+					autoComplete="username"
+					autoCapitalize="none"
+					autoCorrect="off"
+					spellCheck={false}
+					aria-invalid={!!errors.username}
+					{...register("username")}
 				/>
-				{errors.email && (
-					<p className="text-xs text-destructive">{errors.email.message}</p>
+				{errors.username && (
+					<p className="text-xs text-destructive">{errors.username.message}</p>
 				)}
 			</div>
 
@@ -75,7 +69,10 @@ export function LoginFormComponent() {
 			</div>
 
 			{errors.root && (
-				<div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+				<div
+					role="alert"
+					className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+				>
 					{errors.root.message}
 				</div>
 			)}

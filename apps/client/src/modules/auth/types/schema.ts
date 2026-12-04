@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-	email: z.string().min(1, "Requerido"),
-	password: z.string().min(1, "Requerido"),
+	username: z.string().trim().min(1, "Ingresa tu usuario"),
+	password: z.string().min(1, "Ingresa tu contraseña"),
 });
 
 export type LoginForm = z.infer<typeof loginSchema>;

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -16,7 +17,7 @@ import { useLoginMutation } from "@/modules/auth/hooks/use-login";
 export interface AuthUser {
 	id: string;
 	fullName: string;
-	email: string;
+	username: string;
 	role: { name: string; slug: string };
 	permissions: string[];
 }
@@ -29,7 +30,7 @@ interface AuthState {
 }
 
 interface AuthContextType extends AuthState {
-	login: (email: string, password: string) => Promise<User>;
+	login: (username: string, password: string) => Promise<User>;
 	logout: () => void;
 	isLoggingIn: boolean;
 	/** Whether the signed-in user has the permission (ADMIN always does). */
@@ -80,17 +81,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		() => getStoredAuth() ?? { user: null, accessToken: null },
 	);
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const loginMutation = useLoginMutation();
 
 	const logout = useCallback(() => {
 		localStorage.removeItem(AUTH_STORAGE_KEY);
+		// Drop cached server data so the next user never sees the previous one's.
+		queryClient.clear();
 		setState({ user: null, accessToken: null });
 		navigate("/login", { replace: true });
-	}, [navigate]);
+	}, [navigate, queryClient]);
 
 	const login = useCallback(
-		async (email: string, password: string): Promise<User> => {
-			const data = await loginMutation.mutateAsync({ email, password });
+		async (username: string, password: string): Promise<User> => {
+			const data = await loginMutation.mutateAsync({ username, password });
 			const newState = { user: data.user, accessToken: data.accessToken };
 			storeAuth(newState);
 			setState(newState);

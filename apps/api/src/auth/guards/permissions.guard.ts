@@ -14,7 +14,7 @@ import { isUploadThingHookRequest } from "../utils/is-uploadthing-hook-request.j
 interface AuthedRequest extends Request {
 	user: {
 		userId: string;
-		email: string;
+		username: string;
 		roleSlug: string;
 		roleName: string;
 	};
