@@ -1,5 +1,9 @@
 @AGENTS.md
 
+## Commits and PRs
+
+- Do not add Claude's signature: no `Co-Authored-By: Claude ...` trailer in commits and no "Generated with Claude Code" line in PR descriptions.
+
 ## Deploy (Railway)
 
 - Service `app` builds from `main` on GitHub with Railpack.
