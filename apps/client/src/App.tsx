@@ -8,6 +8,7 @@ import { ClienteEditPage } from "@/pages/cliente-edit-page.js";
 import { ClientesPage } from "@/pages/clientes-page.js";
 import { DashboardHomePage } from "@/pages/dashboard-home-page";
 import { InventoryEntriesPage } from "@/pages/inventory-entries-page";
+import { InventoryEntryCreatePage } from "@/pages/inventory-entry-create-page.js";
 import { InventoryMovementsPage } from "@/pages/inventory-movements-page.js";
 import { LoginPage } from "@/pages/login-page";
 import { MarcasPage } from "@/pages/marcas-page.js";
@@ -26,6 +27,10 @@ function DashboardRoutes() {
 			<Routes>
 				<Route index element={<DashboardHomePage />} />
 				<Route path="inventario/entradas" element={<InventoryEntriesPage />} />
+				<Route
+					path="inventario/entradas/nueva"
+					element={<InventoryEntryCreatePage />}
+				/>
 				<Route path="inventario/existencias" element={<StockPage />} />
 				<Route
 					path="inventario/movimientos"

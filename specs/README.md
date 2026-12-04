@@ -36,7 +36,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-007](tickets/T-007-suppliers.md) | Gestión de proveedores | 1 | T-003 | sí | done |
 | [T-008](tickets/T-008-products.md) | Gestión de productos | 1 | T-003 | sí | done |
 | [T-009](tickets/T-009-stock-query.md) | Consulta de existencias | 1 | T-008 | sí | done |
-| [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | in-progress |
+| [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | done |
 | [T-011](tickets/T-011-sales-api.md) | API de ventas | 2 | T-006, T-009, T-010 | sí | todo |
 | [T-012](tickets/T-012-discount-authorization.md) | Autorización de descuentos | 2 | T-011 | sí | todo |
 | [T-013](tickets/T-013-sales-ui.md) | UI de ventas | 2 | T-011 | sí | todo |

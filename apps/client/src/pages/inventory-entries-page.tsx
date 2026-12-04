@@ -1,15 +1,17 @@
-import { IconSearch } from "@tabler/icons-react";
+import { IconHistory, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { DataTablePagination } from "@/components/data-table-pagination";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -19,148 +21,276 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { useDebounce } from "@/hooks/use-debounce.js";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { useAuth } from "@/lib/auth-context";
+import { PERMISSION_KEYS } from "@/lib/permission-keys";
 import {
-	hasPermissionOrSystemAdmin,
-	PERMISSION_KEYS,
-} from "@/lib/permission-keys";
-import {
-	useInventoryEntries,
-	useInventoryEntry,
-} from "@/modules/inventory-entries/hooks/use-inventory-entries";
-import type { InventoryEntryItem } from "@/modules/inventory-entries/types/api";
+	CostHistoryDialog,
+	type CostHistoryTarget,
+} from "@/modules/inventory-entries/components/cost-history-dialog.js";
+import { EntryDetailDialog } from "@/modules/inventory-entries/components/entry-detail-dialog.js";
+import { SupplierPicker } from "@/modules/inventory-entries/components/supplier-picker.js";
+import { useInventoryEntries } from "@/modules/inventory-entries/hooks/use-inventory-entries.js";
+import type { InventoryEntry } from "@/modules/inventory-entries/types/api.js";
+import { formatEntryDate } from "@/modules/inventory-entries/utils/format-entry-date.js";
+import { ProductCombobox } from "@/modules/inventory-movements/components/product-combobox.js";
+import { useWarehouses } from "@/modules/inventory-stock/hooks/use-stock.js";
+import { formatMoney } from "@/modules/products/utils/format-money.js";
 
-function formatDateTime(value: string) {
-	return new Date(value).toLocaleString();
-}
+const ALL = "ALL";
+const NO_FILTERS = {
+	supplierId: "",
+	warehouseId: ALL,
+	productId: "",
+	fromDate: "",
+	toDate: "",
+};
 
-function formatDate(value: string | null) {
-	if (!value) return "—";
-	return new Date(value).toLocaleDateString();
+function linesLabel(entry: InventoryEntry): string {
+	const products = entry.itemCount === 1 ? "producto" : "productos";
+	return `${entry.itemCount} ${products} · ${entry.totalQuantity} u.`;
 }
 
 export function InventoryEntriesPage() {
-	const { user } = useAuth();
-	const canRead = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.INVENTORY_ENTRIES_READ,
-		user?.role.slug,
-	);
+	const navigate = useNavigate();
+	const { can } = useAuth();
+	const canCreate = can(PERMISSION_KEYS.INVENTORY_ENTRIES_CREATE);
+	const canSeeCost = can(PERMISSION_KEYS.INVENTORY_ENTRIES_COST_HISTORY);
 
-	const [search, setSearch] = useState("");
+	const [filters, setFilters] = useState(NO_FILTERS);
 	const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
-	const debouncedSearch = useDebounce(search, 300);
+	const [costHistory, setCostHistory] = useState<{
+		open: boolean;
+		initial: CostHistoryTarget | null;
+	}>({ open: false, initial: null });
 	const { page, setPage, pageSize, setPageSize, resetPage } =
 		usePaginationState();
 
+	const { data: warehouses = [] } = useWarehouses();
 	const { data, isLoading } = useInventoryEntries({
-		search: debouncedSearch || undefined,
+		...filters,
+		warehouseId: filters.warehouseId === ALL ? undefined : filters.warehouseId,
 		page,
 		limit: pageSize,
 	});
+	const entries = data?.data ?? [];
 
-	if (!canRead) {
-		return (
-			<p className="text-sm text-muted-foreground">
-				No tienes permisos para ver entradas de inventario.
-			</p>
-		);
+	function updateFilters(patch: Partial<typeof NO_FILTERS>) {
+		setFilters((current) => ({ ...current, ...patch }));
+		resetPage();
 	}
 
-	const total = data?.total ?? 0;
-	const totalPages = data?.totalPages ?? 1;
+	const hasFilters = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
 
 	return (
-		<div className="space-y-4">
-			<div className="flex items-center justify-between">
+		<div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+			<div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight">
-						Entradas de inventario
+						Entradas de mercancía
 					</h1>
-					<p className="text-sm text-muted-foreground">
-						Historial de recepcion de mercaderia.
+					<p className="text-muted-foreground text-sm">
+						Compras recibidas por bodega.
 					</p>
 				</div>
-				{/* TODO(T-010): restore "Nueva entrada" with the redesigned entry flow. */}
-			</div>
-
-			<div className="flex flex-wrap gap-3">
-				<div className="relative min-w-[220px] flex-1">
-					<IconSearch className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						placeholder="Buscar por numero, orden o proveedor..."
-						value={search}
-						onChange={(event) => {
-							setSearch(event.target.value);
-							resetPage();
-						}}
-						className="pl-9"
-					/>
+				<div className="flex flex-col gap-2 sm:flex-row">
+					{canSeeCost && (
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 cursor-pointer gap-2 md:h-9"
+							onClick={() => setCostHistory({ open: true, initial: null })}
+						>
+							<IconHistory className="size-4" />
+							Historial de costos
+						</Button>
+					)}
+					{canCreate && (
+						<Button
+							type="button"
+							className="h-11 cursor-pointer gap-2 md:h-9"
+							onClick={() => navigate("/inventario/entradas/nueva")}
+						>
+							<IconPlus className="size-4" />
+							Nueva entrada
+						</Button>
+					)}
 				</div>
 			</div>
 
-			<div className="overflow-x-auto rounded-md border">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Numero</TableHead>
-							<TableHead>Orden de compra</TableHead>
-							<TableHead>Proveedor</TableHead>
-							<TableHead>Fecha entrada</TableHead>
-							<TableHead>Registrado por</TableHead>
-							<TableHead>Acciones</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{isLoading ? (
-							["sk-1", "sk-2", "sk-3", "sk-4", "sk-5"].map((key) => (
-								<TableRow key={key}>
-									<TableCell colSpan={6}>
-										<Skeleton className="h-4 w-full" />
-									</TableCell>
-								</TableRow>
-							))
-						) : (data?.data ?? []).length === 0 ? (
-							<TableRow>
-								<TableCell
-									colSpan={6}
-									className="py-8 text-center text-muted-foreground"
-								>
-									No hay entradas de inventario para mostrar.
-								</TableCell>
-							</TableRow>
-						) : (
-							(data?.data ?? []).map((entry) => (
-								<TableRow key={entry.id}>
-									<TableCell>
-										<Badge variant="outline">{entry.entryNumber}</Badge>
-									</TableCell>
-									<TableCell>{entry.referenceNumber}</TableCell>
-									<TableCell>{entry.supplierName}</TableCell>
-									<TableCell>{formatDateTime(entry.entryDate)}</TableCell>
-									<TableCell>{entry.creatorName}</TableCell>
-									<TableCell>
-										<Button
-											variant="outline"
-											className="cursor-pointer"
-											onClick={() => setSelectedEntryId(entry.id)}
-										>
-											Detalle
-										</Button>
-									</TableCell>
-								</TableRow>
-							))
-						)}
-					</TableBody>
-				</Table>
+			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+				<div className="lg:col-span-2">
+					<SupplierPicker
+						value={filters.supplierId}
+						onValueChange={(supplierId) => updateFilters({ supplierId })}
+						placeholder="Todos los proveedores"
+					/>
+				</div>
+				<Select
+					value={filters.warehouseId}
+					onValueChange={(warehouseId) => updateFilters({ warehouseId })}
+				>
+					<SelectTrigger
+						aria-label="Bodega"
+						className="w-full cursor-pointer data-[size=default]:h-11 md:data-[size=default]:h-9 lg:col-span-2"
+					>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={ALL} className="cursor-pointer">
+							Todas las bodegas
+						</SelectItem>
+						{warehouses.map((w) => (
+							<SelectItem key={w.id} value={w.id} className="cursor-pointer">
+								{w.name}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<div className="lg:col-span-2">
+					<ProductCombobox
+						value={filters.productId}
+						onValueChange={(productId) => updateFilters({ productId })}
+					/>
+				</div>
+				<div className="flex items-center gap-2 lg:col-span-2">
+					<Label
+						htmlFor="entries-from"
+						className="text-muted-foreground w-12 shrink-0 font-normal"
+					>
+						Desde
+					</Label>
+					<Input
+						id="entries-from"
+						type="date"
+						className="h-11 md:h-9"
+						value={filters.fromDate}
+						onChange={(e) => updateFilters({ fromDate: e.target.value })}
+					/>
+				</div>
+				<div className="flex items-center gap-2 lg:col-span-2">
+					<Label
+						htmlFor="entries-to"
+						className="text-muted-foreground w-12 shrink-0 font-normal"
+					>
+						Hasta
+					</Label>
+					<Input
+						id="entries-to"
+						type="date"
+						className="h-11 md:h-9"
+						value={filters.toDate}
+						onChange={(e) => updateFilters({ toDate: e.target.value })}
+					/>
+				</div>
+				{hasFilters && (
+					<Button
+						type="button"
+						variant="ghost"
+						className="h-11 cursor-pointer md:h-9"
+						onClick={() => updateFilters(NO_FILTERS)}
+					>
+						Limpiar filtros
+					</Button>
+				)}
 			</div>
+
+			{isLoading ? (
+				<div className="flex flex-col gap-2">
+					{["sk-1", "sk-2", "sk-3"].map((key) => (
+						<Skeleton key={key} className="h-16 w-full" />
+					))}
+				</div>
+			) : entries.length === 0 ? (
+				<p className="text-muted-foreground rounded-lg border py-10 text-center text-sm">
+					No hay entradas para mostrar.
+				</p>
+			) : (
+				<>
+					<ul className="flex flex-col gap-3 md:hidden">
+						{entries.map((entry) => (
+							<li key={entry.id}>
+								<button
+									type="button"
+									className="flex w-full cursor-pointer flex-col gap-1 rounded-lg border p-4 text-left"
+									onClick={() => setSelectedEntryId(entry.id)}
+								>
+									<span className="flex items-start justify-between gap-3">
+										<span className="font-semibold leading-tight">
+											{entry.supplierName}
+										</span>
+										<span className="text-muted-foreground shrink-0 text-xs">
+											{formatEntryDate(entry.entryDate)}
+										</span>
+									</span>
+									<span className="text-muted-foreground text-sm">
+										{entry.warehouseName} · {linesLabel(entry)}
+									</span>
+									{entry.totalCost !== undefined && (
+										<span className="font-medium tabular-nums">
+											{formatMoney(entry.totalCost)}
+										</span>
+									)}
+								</button>
+							</li>
+						))}
+					</ul>
+
+					<div className="hidden rounded-md border md:block">
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Fecha</TableHead>
+									<TableHead>Proveedor</TableHead>
+									<TableHead>Bodega</TableHead>
+									<TableHead>Productos</TableHead>
+									{canSeeCost && (
+										<TableHead className="text-right">Total</TableHead>
+									)}
+									<TableHead>Registrado por</TableHead>
+									<TableHead className="w-0" />
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{entries.map((entry) => (
+									<TableRow key={entry.id}>
+										<TableCell>{formatEntryDate(entry.entryDate)}</TableCell>
+										<TableCell className="font-medium">
+											{entry.supplierName}
+										</TableCell>
+										<TableCell>{entry.warehouseName}</TableCell>
+										<TableCell>{linesLabel(entry)}</TableCell>
+										{canSeeCost && (
+											<TableCell className="text-right tabular-nums">
+												{entry.totalCost !== undefined
+													? formatMoney(entry.totalCost)
+													: "—"}
+											</TableCell>
+										)}
+										<TableCell>{entry.creatorName}</TableCell>
+										<TableCell>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												className="cursor-pointer"
+												onClick={() => setSelectedEntryId(entry.id)}
+											>
+												Detalle
+											</Button>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+				</>
+			)}
 
 			<DataTablePagination
 				page={page}
-				totalPages={totalPages}
-				total={total}
+				totalPages={data?.totalPages ?? 1}
+				total={data?.total ?? 0}
 				pageSize={pageSize}
 				onPageChange={setPage}
 				onPageSizeChange={setPageSize}
@@ -170,97 +300,24 @@ export function InventoryEntriesPage() {
 			<EntryDetailDialog
 				entryId={selectedEntryId}
 				onClose={() => setSelectedEntryId(null)}
+				onShowCostHistory={
+					canSeeCost
+						? (initial) => {
+								setSelectedEntryId(null);
+								setCostHistory({ open: true, initial });
+							}
+						: undefined
+				}
 			/>
+			{canSeeCost && (
+				<CostHistoryDialog
+					open={costHistory.open}
+					initial={costHistory.initial}
+					onOpenChange={(open) =>
+						setCostHistory((current) => ({ ...current, open }))
+					}
+				/>
+			)}
 		</div>
-	);
-}
-
-function EntryDetailDialog({
-	entryId,
-	onClose,
-}: {
-	entryId: string | null;
-	onClose: () => void;
-}) {
-	const { data: entry } = useInventoryEntry(entryId);
-
-	return (
-		<Dialog
-			open={Boolean(entryId)}
-			onOpenChange={(open) => {
-				if (!open) onClose();
-			}}
-		>
-			<DialogContent className="sm:max-w-2xl">
-				<DialogHeader>
-					<DialogTitle>Detalle de entrada</DialogTitle>
-				</DialogHeader>
-				{entry ? (
-					<div className="space-y-4">
-						<div className="grid gap-2 sm:grid-cols-2 text-sm">
-							<div>
-								<span className="text-muted-foreground">Numero:</span>{" "}
-								<strong>{entry.entryNumber}</strong>
-							</div>
-							<div>
-								<span className="text-muted-foreground">Orden:</span>{" "}
-								{entry.referenceNumber}
-							</div>
-							<div>
-								<span className="text-muted-foreground">Proveedor:</span>{" "}
-								{entry.supplierName}
-							</div>
-							<div>
-								<span className="text-muted-foreground">Fecha:</span>{" "}
-								{formatDateTime(entry.entryDate)}
-							</div>
-							<div>
-								<span className="text-muted-foreground">Registrado por:</span>{" "}
-								{entry.creatorName}
-							</div>
-							{entry.notes ? (
-								<div className="sm:col-span-2">
-									<span className="text-muted-foreground">Observaciones:</span>{" "}
-									{entry.notes}
-								</div>
-							) : null}
-						</div>
-						<div className="rounded-md border">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Producto</TableHead>
-										<TableHead>Cantidad</TableHead>
-										<TableHead>Lote</TableHead>
-										<TableHead>Vencimiento</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{entry.items?.map((item: InventoryEntryItem) => (
-										<TableRow key={item.id}>
-											<TableCell>
-												<div>
-													<p className="font-medium">{item.productName}</p>
-													<p className="text-xs text-muted-foreground">
-														{item.productCode}
-													</p>
-												</div>
-											</TableCell>
-											<TableCell>{item.quantityReceived}</TableCell>
-											<TableCell>{item.lotNumber ?? "—"}</TableCell>
-											<TableCell>{formatDate(item.expirationDate)}</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-					</div>
-				) : (
-					<p className="text-sm text-muted-foreground">
-						Sin detalle disponible.
-					</p>
-				)}
-			</DialogContent>
-		</Dialog>
 	);
 }

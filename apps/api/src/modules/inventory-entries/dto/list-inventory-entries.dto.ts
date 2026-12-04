@@ -1,16 +1,25 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsDateString, IsOptional, IsString } from "class-validator";
 
 export class ListInventoryEntriesDto {
 	@IsOptional()
 	@IsString()
-	search?: string;
+	supplierId?: string;
 
 	@IsOptional()
 	@IsString()
+	warehouseId?: string;
+
+	/** Entries with at least one line of this product. */
+	@IsOptional()
+	@IsString()
+	productId?: string;
+
+	@IsOptional()
+	@IsDateString({}, { message: "La fecha inicial no es válida." })
 	fromDate?: string;
 
 	@IsOptional()
-	@IsString()
+	@IsDateString({}, { message: "La fecha final no es válida." })
 	toDate?: string;
 
 	@IsOptional()

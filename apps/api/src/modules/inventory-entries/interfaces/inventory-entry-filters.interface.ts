@@ -1,7 +1,9 @@
 import type { InventoryEntryEntity } from "../entities/inventory-entry.entity.js";
 
 export interface InventoryEntryFilters {
-	search?: string;
+	supplierId?: string;
+	warehouseId?: string;
+	productId?: string;
 	fromDate?: string;
 	toDate?: string;
 	page?: number;
