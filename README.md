@@ -25,10 +25,26 @@ Copia `.env.example` a `.env` y ajusta `POSTGRES_*` y `DATABASE_URL` si cambias 
 
 ```bash
 pnpm install
+pnpm prisma:generate
+pnpm prisma:migrate   # aplica las migraciones a la base de DATABASE_URL
+pnpm prisma:seed      # opcional: datos de prueba (borra todo, ver abajo)
 pnpm dev
 ```
 
-`pnpm dev` ejecuta las tareas `dev` de los workspaces vía Turborepo (API + client en paralelo).
+`pnpm dev` ejecuta las tareas `dev` de los workspaces vía Turborepo: la API en `http://localhost:4000/api` y el cliente Vite en `http://localhost:5173`.
+
+Para probar el modo producción en local (el cliente compilado y la documentación servidos por la API en el puerto 4000):
+
+```bash
+pnpm start
+```
+
+Antes de dar por terminado un cambio: `pnpm run verify` (typecheck + lint + build + test).
+
+## Documentación
+
+- **API**: con la API corriendo, abre [`/docs`](http://localhost:4000/docs). Es una página estática ([`docs/index.html`](docs/index.html)) con cada endpoint, su permiso, ejemplos de petición y respuesta y errores comunes. En producción `/docs` es pública: no pongas secretos ni datos reales.
+- **Plan de construcción**: [`specs/`](specs/README.md) (tablero, specs de dominio, roles y reglas de negocio, y un ticket por archivo).
 
 ## Datos de prueba (seed)
 

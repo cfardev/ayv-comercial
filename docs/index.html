@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API ayv-comercial</title>
+<style>
+:root {
+	--bg: #ffffff;
+	--fg: #1c1f24;
+	--muted: #5c6370;
+	--line: #e3e6ea;
+	--code-bg: #f5f6f8;
+	--accent: #1f6feb;
+	--get: #1a7f37;
+	--post: #9a6700;
+	--patch: #8250df;
+	--put: #0969da;
+	--warn-bg: #fff8c5;
+	--warn-line: #d4a72c;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0f1115;
+		--fg: #e6e8eb;
+		--muted: #9aa3ae;
+		--line: #2a2f37;
+		--code-bg: #171a20;
+		--accent: #58a6ff;
+		--get: #3fb950;
+		--post: #d29922;
+		--patch: #a371f7;
+		--put: #58a6ff;
+		--warn-bg: #2b2410;
+		--warn-line: #9e7a1b;
+	}
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 1.8rem; margin: 0 0 4px; }
+h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+a { color: var(--accent); }
+p, li { max-width: 72ch; }
+code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 0.92rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td:nth-child(2) code { white-space: nowrap; }
+.m { font: 600 0.78rem ui-monospace, monospace; letter-spacing: 0.02em; }
+.GET { color: var(--get); }
+.POST { color: var(--post); }
+.PATCH { color: var(--patch); }
+.PUT { color: var(--put); }
+.muted { color: var(--muted); }
+.warn { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 8px 12px; border-radius: 4px; }
+nav ul { columns: 2; padding-left: 18px; }
+@media (max-width: 600px) { nav ul { columns: 1; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>API ayv-comercial</h1>
+<p class="muted">Backoffice de una distribuidora de electrodomésticos. NestJS + Prisma + PostgreSQL. Esta página documenta cada endpoint de <code>/api</code>; la fuente de verdad son los controllers y DTOs de <code>apps/api/src</code>.</p>
+
+<p class="warn">Esta página es pública en producción. No contiene secretos ni datos reales: los IDs, nombres y montos de los ejemplos son inventados.</p>
+
+<nav>
+<h3>Contenido</h3>
+<ul>
+	<li><a href="#base">Generalidades</a></li>
+	<li><a href="#auth">Autenticación</a></li>
+	<li><a href="#permisos">Roles y permisos</a></li>
+	<li><a href="#convenciones">Convenciones</a></li>
+	<li><a href="#errores">Errores</a></li>
+	<li><a href="#users">Usuarios</a></li>
+	<li><a href="#customers">Clientes</a></li>
+	<li><a href="#suppliers">Proveedores</a></li>
+	<li><a href="#brands">Marcas</a></li>
+	<li><a href="#products">Productos</a></li>
+	<li><a href="#stock">Existencias y bodegas</a></li>
+	<li><a href="#inventory-entries">Entradas de inventario</a></li>
+	<li><a href="#inventory-movements">Movimientos de inventario (kardex)</a></li>
+	<li><a href="#alerts">Alertas de existencias</a></li>
+	<li><a href="#sales">Ventas</a></li>
+	<li><a href="#invoices">Facturas</a></li>
+	<li><a href="#reports">Reportes</a></li>
+	<li><a href="#uploadthing">Subida de imágenes</a></li>
+</ul>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="base">Generalidades</h2>
+<ul>
+	<li>Todas las rutas cuelgan de <code>/api</code> (por ejemplo <code>http://localhost:4000/api/products</code>). En producción la API, el cliente y esta página comparten el mismo origen.</li>
+	<li>Cuerpos y respuestas en JSON: envía <code>Content-Type: application/json</code>.</li>
+	<li>Todo endpoint exige un JWT salvo <code>POST /api/auth/login</code>.</li>
+	<li>Los IDs son cadenas <code>cuid</code>. Las dos bodegas fijas tienen los IDs <code>warehouse-1</code> (Bodega 1) y <code>warehouse-2</code> (Bodega 2).</li>
+	<li>No se borra nada: usuarios, clientes, proveedores, marcas y productos se <strong>desactivan</strong> y se <strong>reactivan</strong>. Las facturas no se editan ni se anulan.</li>
+	<li>Los mensajes de error y de validación vienen en español, listos para mostrar al usuario.</li>
+</ul>
+
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api</code></td><td>JWT</td><td>Comprobación simple: responde el texto <code>Hello World!</code>.</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="auth">Autenticación</h2>
+<p>El inicio de sesión es con <strong>nombre de usuario</strong> y contraseña. La respuesta trae el token, su duración en segundos y los permisos del usuario, que el cliente usa para ocultar menús y acciones.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m POST">POST</td><td><code>/api/auth/login</code></td><td>Público</td><td>Valida credenciales y devuelve el JWT.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/auth/me</code></td><td>JWT</td><td>Usuario de la sesión, con su rol y permisos actuales.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/auth/roles</code></td><td>JWT</td><td>Lista de roles con su nombre visible.</td></tr>
+</table></div>
+
+<h3>Obtener el token</h3>
+<pre><code>POST /api/auth/login
+{ "username": "vendedor", "password": "********" }</code></pre>
+<pre><code>200 OK
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresIn": 86400,
+  "user": {
+    "id": "cm4user0000000000000001",
+    "fullName": "Vendedor de prueba",
+    "username": "vendedor",
+    "role": { "slug": "SELLER", "name": "Vendedor" },
+    "permissions": ["customers:read", "customers:create", "products:read", "stock:read", "sales:create", "sales:read-own", "..."]
+  }
+}</code></pre>
+<p>Los usuarios de prueba del seed de desarrollo están en el <code>README.md</code> del repositorio.</p>
+
+<h3>Enviar el token</h3>
+<pre><code>GET /api/products
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
+<ul>
+	<li>El token dura lo que diga <code>JWT_EXPIRATION</code> (por defecto <code>1d</code>). Al vencer, la API responde <code>401</code> y hay que iniciar sesión de nuevo; no hay token de refresco.</li>
+	<li>Los permisos se recalculan en cada petición a partir del rol guardado: si un administrador cambia el rol o desactiva al usuario, el cambio aplica en la siguiente petición sin esperar a que venza el token. Un usuario desactivado recibe <code>403</code> en todo endpoint con permiso.</li>
+	<li><code>GET /api/auth/roles</code> responde <code>[{ "slug": "ADMIN", "name": "Administrador" }, ...]</code>.</li>
+</ul>
+
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>401</code> «Usuario o contraseña incorrectos» (mismo mensaje para usuario inexistente y contraseña errónea).</li>
+	<li><code>401</code> «Usuario desactivado. Contacta al administrador.»</li>
+	<li><code>403</code> tras 5 intentos fallidos seguidos la cuenta se bloquea 15 minutos; el mensaje indica los minutos restantes.</li>
+	<li><code>401</code> en cualquier endpoint: falta el header <code>Authorization</code> o el token es inválido o venció.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="permisos">Roles y permisos</h2>
+<p>Cada endpoint exige uno o más permisos (columna «Permiso» de cada tabla). Los permisos se derivan del rol; sin el permiso la API responde <code>403</code> «No tienes permisos suficientes para esta acción». La matriz completa está en <code>specs/spec/02-roles-permissions.md</code>.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Permiso</th><th>ADMIN</th><th>SELLER</th><th>INVENTORY</th><th>BILLING</th></tr>
+<tr><td><code>users:read / create / update / deactivate / reactivate / reset-password</code></td><td>sí</td><td></td><td></td><td></td></tr>
+<tr><td><code>customers:read / create / update / deactivate / reactivate</code></td><td>sí</td><td>sí</td><td></td><td>sí</td></tr>
+<tr><td><code>suppliers:read / create / update / deactivate / reactivate</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>brands:read / create / update / deactivate / reactivate</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>products:read</code></td><td>sí</td><td>sí</td><td>sí</td><td>sí</td></tr>
+<tr><td><code>products:create / update / deactivate / reactivate / upload</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>products:pricing</code>, <code>products:threshold</code>, <code>products:view-cost</code></td><td>sí</td><td></td><td></td><td></td></tr>
+<tr><td><code>stock:read</code></td><td>sí</td><td>sí</td><td>sí</td><td></td></tr>
+<tr><td><code>inventory-entries:read / create</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>inventory-entries:cost-history</code></td><td>sí</td><td></td><td></td><td></td></tr>
+<tr><td><code>inventory-movements:read</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>sales:create</code>, <code>sales:read-own</code></td><td>sí</td><td>sí</td><td></td><td></td></tr>
+<tr><td><code>sales:read-all</code>, <code>sales:authorize</code></td><td>sí</td><td></td><td></td><td></td></tr>
+<tr><td><code>invoices:read / create</code></td><td>sí</td><td></td><td></td><td>sí</td></tr>
+<tr><td><code>alerts:read</code></td><td>sí</td><td></td><td>sí</td><td></td></tr>
+<tr><td><code>reports:read</code></td><td>sí</td><td></td><td></td><td></td></tr>
+</table></div>
+
+<h3 id="costos">Costos ocultos sin permiso</h3>
+<p>El costo de compra es confidencial. La API <strong>quita los campos</strong> de la respuesta (no los manda en <code>null</code>): el campo simplemente no aparece.</p>
+<ul>
+	<li>Productos: <code>cost</code> solo aparece con <code>products:view-cost</code>.</li>
+	<li>Entradas de inventario: <code>unitCost</code> de cada línea y <code>totalCost</code> de la entrada solo aparecen con <code>inventory-entries:cost-history</code>.</li>
+	<li>Existencias y alertas nunca llevan costo.</li>
+	<li>Los reportes sí incluyen costos e inversión: <code>reports:read</code> es en sí el permiso para verlos.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="convenciones">Convenciones</h2>
+
+<h3>Paginación</h3>
+<p>Los listados paginados aceptan <code>page</code> (desde 1) y <code>limit</code> (por defecto 10, máximo 100; marcas usa 20 por defecto) y responden:</p>
+<pre><code>{
+  "data": [ ... ],
+  "total": 42,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 5
+}</code></pre>
+<p>Los buscadores ligeros para selectores (<code>/picker</code>, <code>/search</code>) y las listas cortas (bodegas, alertas) devuelven un arreglo simple sin paginar.</p>
+
+<h3>Filtro de activos</h3>
+<p>Los listados de entidades que se desactivan aceptan <code>status</code> = <code>true</code> (activos), <code>false</code> (inactivos) o <code>ALL</code>. Si se omite, <strong>solo activos</strong>.</p>
+
+<h3>Dinero</h3>
+<ul>
+	<li>Moneda: córdobas (C$). En JSON los montos van como <strong>cadena con 2 decimales</strong> (<code>"18500.00"</code>) para no perder precisión; en los cuerpos de petición se envían como número (<code>18500</code> o <code>18500.5</code>).</li>
+	<li>Los precios de producto <strong>no incluyen IVA</strong>. La factura suma el IVA del 15 % sobre el subtotal (<code>taxRate: "0.15"</code>).</li>
+	<li>Redondeo a 2 decimales, mitad hacia arriba.</li>
+</ul>
+
+<h3>Fechas</h3>
+<ul>
+	<li>Las respuestas usan ISO 8601 en UTC (<code>2026-12-04T15:30:00.000Z</code>).</li>
+	<li>Los filtros «desde/hasta» aceptan <code>YYYY-MM-DD</code> y se interpretan en <strong>hora de Nicaragua (UTC−06:00)</strong>: <code>from=2026-12-01&amp;to=2026-12-01</code> cubre ese día completo, de 00:00 a 23:59:59.999 hora local. Ambos extremos son inclusivos.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="errores">Errores</h2>
+<p>Todos los errores comparten esta forma:</p>
+<pre><code>{
+  "statusCode": 400,
+  "timestamp": "2026-12-04T15:30:00.000Z",
+  "path": "/api/customers",
+  "method": "POST",
+  "message": ["El nombre es obligatorio"],
+  "error": "Bad Request",
+  "details": { "message": ["El nombre es obligatorio"], "error": "Bad Request", "statusCode": 400 }
+}</code></pre>
+<ul>
+	<li><code>message</code> es un texto o, en errores de validación, un arreglo con un mensaje por campo.</li>
+	<li>Fuera de producción la respuesta agrega <code>context</code> y <code>stack</code> para depurar.</li>
+	<li>Los campos que no declara el DTO se rechazan con <code>400</code> («property X should not exist»).</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Código</th><th>Cuándo</th></tr>
+<tr><td><code>400</code></td><td>Validación del cuerpo o la query, o regla de negocio (p. ej. «El producto ya está inactivo.»).</td></tr>
+<tr><td><code>401</code></td><td>Sin token, token inválido o vencido; credenciales incorrectas.</td></tr>
+<tr><td><code>403</code></td><td>Falta el permiso, usuario desactivado o cuenta bloqueada.</td></tr>
+<tr><td><code>404</code></td><td>El recurso no existe (o, en ventas, no es del vendedor que consulta).</td></tr>
+<tr><td><code>409</code></td><td>Duplicado, transición de estado inválida o existencias insuficientes.</td></tr>
+<tr><td><code>422</code></td><td>Datos incompletos para completar la operación (p. ej. facturar a una empresa sin RUC).</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="users">Usuarios</h2>
+<p>Solo el administrador gestiona usuarios. Nunca se borran ni se devuelve el hash de la contraseña. Cada acción queda en la bitácora de auditoría.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/users</code></td><td><code>users:read</code></td><td>Listado paginado. Query: <code>search</code> (nombre o usuario), <code>role</code>, <code>status</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/users/:id</code></td><td><code>users:read</code></td><td>Detalle.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/users</code></td><td><code>users:create</code></td><td>Crea un usuario (201).</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/users/:id</code></td><td><code>users:update</code></td><td>Edita nombre, usuario, correo o rol. La contraseña no se cambia aquí.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/users/:id/deactivate</code></td><td><code>users:deactivate</code></td><td>Desactiva.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/users/:id/reactivate</code></td><td><code>users:reactivate</code></td><td>Reactiva.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/users/:id/reset-password</code></td><td><code>users:reset-password</code></td><td>Asigna una contraseña nueva. Body: <code>{ "password": "..." }</code>.</td></tr>
+</table></div>
+<pre><code>POST /api/users
+{
+  "fullName": "María López",
+  "username": "mlopez",
+  "email": "mlopez@ejemplo.test",
+  "password": "********",
+  "role": "SELLER"
+}</code></pre>
+<pre><code>201 Created
+{
+  "id": "cm4user0000000000000009",
+  "fullName": "María López",
+  "username": "mlopez",
+  "email": "mlopez@ejemplo.test",
+  "status": "ACTIVE",
+  "role": { "slug": "SELLER", "name": "Vendedor" },
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z"
+}</code></pre>
+<ul>
+	<li><code>username</code>: 3 a 30 caracteres, minúsculas, números, punto o guion bajo (se guarda en minúsculas). <code>email</code> es opcional; vacío se guarda como <code>null</code>.</li>
+	<li><code>password</code>: 8 a 72 caracteres. <code>role</code>: <code>ADMIN</code>, <code>SELLER</code>, <code>INVENTORY</code> o <code>BILLING</code>.</li>
+</ul>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «Ya existe un usuario con ese nombre de usuario» / «Ya existe un usuario con ese correo».</li>
+	<li><code>400</code> «No puedes desactivar tu propio usuario»; «Debe quedar al menos un administrador activo en el sistema».</li>
+	<li><code>400</code> «El usuario ya está inactivo» / «El usuario ya está activo». <code>404</code> «Usuario no encontrado».</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="customers">Clientes</h2>
+<p>Personas naturales (<code>INDIVIDUAL</code>, con cédula opcional) o empresas (<code>COMPANY</code>, con RUC obligatorio).</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/customers</code></td><td><code>customers:read</code></td><td>Listado paginado. Query: <code>search</code> (nombre, cédula, RUC o teléfono), <code>type</code>, <code>status</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/customers/search</code></td><td><code>customers:read</code></td><td>Buscador para el selector de ventas: <code>?q=</code>, solo activos, arreglo simple con pocos resultados.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/customers/:id</code></td><td><code>customers:read</code></td><td>Detalle.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/customers</code></td><td><code>customers:create</code></td><td>Crea (201).</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/customers/:id</code></td><td><code>customers:update</code></td><td>Edita; <code>idCard</code>, <code>ruc</code> y <code>address</code> aceptan <code>null</code> para vaciarlos.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/customers/:id/deactivate</code></td><td><code>customers:deactivate</code></td><td>Desactiva.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/customers/:id/reactivate</code></td><td><code>customers:reactivate</code></td><td>Reactiva.</td></tr>
+</table></div>
+<pre><code>POST /api/customers
+{
+  "type": "COMPANY",
+  "name": "Hotel Ejemplo S.A.",
+  "ruc": "J0310000000001",
+  "phone": "2222-0000",
+  "address": "Managua, km 5 carretera a Masaya"
+}</code></pre>
+<pre><code>201 Created
+{
+  "id": "cm4cust0000000000000001",
+  "type": "COMPANY",
+  "name": "Hotel Ejemplo S.A.",
+  "idCard": null,
+  "ruc": "J0310000000001",
+  "phone": "2222-0000",
+  "address": "Managua, km 5 carretera a Masaya",
+  "isActive": true,
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z"
+}</code></pre>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>400</code> «El RUC es obligatorio para empresas»; «El RUC debe tener 14 caracteres alfanuméricos»; «La cédula debe tener el formato 000-000000-0000X».</li>
+	<li><code>409</code> «Ya existe un cliente con ese RUC» / «Ya existe un cliente con esa cédula».</li>
+	<li><code>400</code> «El cliente ya está inactivo.» / «El cliente ya está activo.» <code>404</code> cliente no encontrado.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="suppliers">Proveedores</h2>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/suppliers</code></td><td><code>suppliers:read</code></td><td>Listado paginado. Query: <code>search</code>, <code>status</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/suppliers/picker</code></td><td><code>suppliers:read</code></td><td>Selector de entradas: solo activos, <code>{ id, name, ruc }[]</code>. Query: <code>search</code>, <code>limit</code> (por defecto 50, máximo 100).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/suppliers/:id</code></td><td><code>suppliers:read</code></td><td>Detalle.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/suppliers</code></td><td><code>suppliers:create</code></td><td>Crea (201).</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/suppliers/:id</code></td><td><code>suppliers:update</code></td><td>Edita; los campos de contacto aceptan <code>null</code>, el nombre y el RUC no.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/suppliers/:id/deactivate</code></td><td><code>suppliers:deactivate</code></td><td>Desactiva.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/suppliers/:id/reactivate</code></td><td><code>suppliers:reactivate</code></td><td>Reactiva.</td></tr>
+</table></div>
+<pre><code>POST /api/suppliers
+{
+  "name": "Importadora Ejemplo",
+  "ruc": "j031-0000000002",
+  "contactName": "Carlos Pérez",
+  "phone": "8888-0000",
+  "email": "ventas@importadora.test",
+  "address": "Managua"
+}</code></pre>
+<pre><code>201 Created
+{
+  "id": "cm4supp0000000000000001",
+  "name": "Importadora Ejemplo",
+  "ruc": "J0310000000002",
+  "contactName": "Carlos Pérez",
+  "phone": "8888-0000",
+  "email": "ventas@importadora.test",
+  "address": "Managua",
+  "status": true,
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z"
+}</code></pre>
+<p>El RUC se normaliza: se quitan espacios y guiones y se pasa a mayúsculas; debe quedar con 14 caracteres alfanuméricos.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «Ya existe un proveedor con el nombre "…"» / «Ya existe un proveedor con el RUC "…"».</li>
+	<li><code>400</code> «El RUC debe tener 14 caracteres alfanuméricos.»; «El correo electrónico no es válido.»</li>
+	<li><code>400</code> «El proveedor ya está inactivo.» / «El proveedor ya está activo.» <code>404</code> proveedor no encontrado.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="brands">Marcas</h2>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/brands/picker</code></td><td><code>products:read</code></td><td>Selector del formulario de producto: solo activas, <code>{ id, name }[]</code>. Query: <code>search</code>, <code>limit</code> (por defecto 50, máximo 100).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/brands</code></td><td><code>brands:read</code></td><td>Listado paginado (20 por defecto) con <code>productCount</code>. Query: <code>search</code>, <code>status</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/brands/:id</code></td><td><code>brands:read</code></td><td>Detalle.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/brands</code></td><td><code>brands:create</code></td><td>Crea (201). Body: <code>{ "name": "Mabe", "logoUrl": "https://..." }</code>; <code>logoUrl</code> opcional.</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/brands/:id</code></td><td><code>brands:update</code></td><td>Edita; <code>logoUrl: null</code> quita el logo.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/brands/:id/deactivate</code></td><td><code>brands:deactivate</code></td><td>Desactiva (solo sin productos activos).</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/brands/:id/reactivate</code></td><td><code>brands:reactivate</code></td><td>Reactiva.</td></tr>
+</table></div>
+<pre><code>200 OK  (GET /api/brands/cm4brand000000000000001)
+{
+  "id": "cm4brand000000000000001",
+  "name": "Mabe",
+  "status": true,
+  "logoUrl": null,
+  "productCount": 4,
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z"
+}</code></pre>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «Ya existe una marca con el nombre "…".»</li>
+	<li><code>409</code> «No se puede desactivar: la marca tiene N producto(s) activo(s) asociado(s)…»</li>
+	<li><code>400</code> «La marca ya está inactiva.» / «La marca ya está activa.» <code>404</code> marca no encontrada.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="products">Productos</h2>
+<p>El precio de venta y el costo se fijan al crear el producto; después solo cambian por <code>PATCH /pricing</code>. El costo se oculta sin <code>products:view-cost</code> (ver <a href="#costos">costos</a>).</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/products</code></td><td><code>products:read</code></td><td>Listado paginado. Query: <code>search</code> (nombre, marca o código de barras), <code>status</code>, <code>brandId</code>, <code>minPrice</code>, <code>maxPrice</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/products/:id</code></td><td><code>products:read</code></td><td>Detalle con existencias por bodega e imágenes.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/products</code></td><td><code>products:create</code></td><td>Crea (201), con marca existente o nueva y al menos una imagen.</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/products/:id</code></td><td><code>products:update</code></td><td>Edita datos generales, marca e imágenes (no precio ni costo).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/products/:id/deactivation-info</code></td><td><code>products:deactivate</code></td><td>Lo que conviene avisar antes de desactivar: existencias y ventas sin confirmar que lo incluyen.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/products/:id/deactivate</code></td><td><code>products:deactivate</code></td><td>Desactiva.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/products/:id/reactivate</code></td><td><code>products:reactivate</code></td><td>Reactiva.</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/products/:id/pricing</code></td><td><code>products:pricing</code></td><td>Cambia precio y/o costo y guarda el historial de precios.</td></tr>
+<tr><td class="m PATCH">PATCH</td><td><code>/api/products/:id/threshold</code></td><td><code>products:threshold</code></td><td>Define el umbral de alerta de existencias. Body: <code>{ "lowStockThreshold": 3 }</code>; <code>0</code> apaga la alerta.</td></tr>
+</table></div>
+
+<h3>Crear</h3>
+<pre><code>POST /api/products
+{
+  "barcode": "7501234567890",
+  "name": "Refrigeradora 14 pies",
+  "features": "No frost, 2 puertas",
+  "cost": 14000,
+  "price": 18500,
+  "warrantyMonths": 12,
+  "brandMode": "existing",
+  "brandId": "cm4brand000000000000001",
+  "images": [{ "url": "https://utfs.io/f/ejemplo.jpg", "fileKey": "ejemplo.jpg", "sortOrder": 0 }]
+}</code></pre>
+<p>Con <code>"brandMode": "new"</code> se envía <code>newBrandName</code> en lugar de <code>brandId</code> y la marca se crea en la misma operación. <code>warrantyMonths</code> va de 0 a 120.</p>
+<pre><code>201 Created  (respuesta para ADMIN; sin products:view-cost no aparece "cost")
+{
+  "id": "cm4prod0000000000000001",
+  "barcode": "7501234567890",
+  "name": "Refrigeradora 14 pies",
+  "features": "No frost, 2 puertas",
+  "cost": "14000.00",
+  "price": "18500.00",
+  "status": true,
+  "brandId": "cm4brand000000000000001",
+  "brandName": "Mabe",
+  "warrantyMonths": 12,
+  "lowStockThreshold": 0,
+  "stocks": [
+    { "warehouseId": "warehouse-1", "warehouseName": "Bodega 1", "quantity": 0 },
+    { "warehouseId": "warehouse-2", "warehouseName": "Bodega 2", "quantity": 0 }
+  ],
+  "stockTotal": 0,
+  "images": [{ "id": "cm4img00000000000000001", "url": "https://utfs.io/f/ejemplo.jpg", "fileKey": "ejemplo.jpg", "sortOrder": 0, "createdAt": "2026-12-04T15:30:00.000Z" }],
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z"
+}</code></pre>
+
+<h3>Cambiar precio o costo</h3>
+<pre><code>PATCH /api/products/cm4prod0000000000000001/pricing
+{ "salePrice": 19900, "justification": "Ajuste por tipo de cambio" }</code></pre>
+<pre><code>200 OK
+{
+  "product": { "id": "cm4prod0000000000000001", "cost": "14000.00", "price": "19900.00" },
+  "priceHistory": {
+    "id": "cm4ph000000000000000001",
+    "productId": "cm4prod0000000000000001",
+    "previousCost": "14000.00", "newCost": "14000.00",
+    "previousSalePrice": "18500.00", "newSalePrice": "19900.00",
+    "justification": "Ajuste por tipo de cambio",
+    "changedBy": "cm4user0000000000000001",
+    "createdAt": "2026-12-04T15:30:00.000Z"
+  },
+  "warnings": { "negativeMargin": false, "largeVariation": false, "variationPercent": 7.57 }
+}</code></pre>
+<p>Si el precio queda por debajo del costo o varía más del 50 %, la API responde <code>400</code> con el aviso; para confirmar se reenvía con <code>"forceNegativeMargin": true</code> o <code>"forceLargeVariation": true</code>.</p>
+
+<h3>Antes de desactivar</h3>
+<pre><code>200 OK  (GET /api/products/:id/deactivation-info)
+{ "productName": "Refrigeradora 14 pies", "stockTotal": 5, "pendingSalesCount": 1 }</code></pre>
+
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «Ya existe un producto con ese código de barras».</li>
+	<li><code>400</code> «El producto debe tener al menos una imagen.»; «La marca seleccionada está inactiva…»; «Ya existe una marca inactiva con el nombre "…"…»</li>
+	<li><code>400</code> «No se puede modificar el precio de un producto inactivo. Reactívalo primero.»; «Indica un precio o un costo distinto al actual.»</li>
+	<li><code>400</code> margen negativo o variación mayor al 50 % sin la confirmación correspondiente.</li>
+	<li><code>400</code> «El producto ya está inactivo.» / «El producto ya está activo.» <code>404</code> producto no encontrado.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="stock">Existencias y bodegas</h2>
+<p>Consulta de existencias de productos activos en las dos bodegas. Nunca lleva costo.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/stock</code></td><td><code>stock:read</code></td><td>Listado paginado. Query: <code>search</code> (nombre, marca o código), <code>stockStatus</code> (<code>available</code>, <code>low</code>, <code>out</code>), <code>warehouseId</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/stock/:productId</code></td><td><code>stock:read</code></td><td>Existencias de un producto.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/warehouses</code></td><td><code>stock:read</code></td><td>Las bodegas: <code>[{ "id": "warehouse-1", "name": "Bodega 1", "location": null }, ...]</code>.</td></tr>
+</table></div>
+<p><code>warehouseId</code> acota el filtro <code>stockStatus</code>: <code>?stockStatus=out&amp;warehouseId=warehouse-2</code> devuelve los productos en 0 en Bodega 2. Sin <code>stockStatus</code>, <code>warehouseId</code> no filtra. Cada fila trae siempre las dos bodegas.</p>
+<pre><code>GET /api/stock?stockStatus=low&amp;page=1&amp;limit=10</code></pre>
+<pre><code>200 OK
+{
+  "data": [{
+    "id": "cm4prod0000000000000001",
+    "barcode": "7501234567890",
+    "name": "Refrigeradora 14 pies",
+    "brandName": "Mabe",
+    "price": "18500.00",
+    "warrantyMonths": 12,
+    "stocks": [
+      { "warehouseId": "warehouse-1", "warehouseName": "Bodega 1", "quantity": 2, "status": "LOW" },
+      { "warehouseId": "warehouse-2", "warehouseName": "Bodega 2", "quantity": 6, "status": "AVAILABLE" }
+    ],
+    "stockTotal": 8
+  }],
+  "total": 1, "page": 1, "limit": 10, "totalPages": 1
+}</code></pre>
+<p>El estado por bodega es <code>OUT</code> con 0 unidades, <code>LOW</code> si la cantidad no supera el umbral del producto y <code>AVAILABLE</code> en otro caso.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>400</code> «El estado debe ser available, low u out.» <code>404</code> producto no encontrado.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="inventory-entries">Entradas de inventario</h2>
+<p>Registro de compras a proveedores. Cada entrada suma existencias en una bodega, escribe su movimiento en el kardex y actualiza el costo de referencia del producto, todo en una transacción. Los costos se ocultan sin <code>inventory-entries:cost-history</code>.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/inventory-entries</code></td><td><code>inventory-entries:read</code></td><td>Listado paginado. Query: <code>supplierId</code>, <code>warehouseId</code>, <code>productId</code> (entradas con alguna línea de ese producto), <code>fromDate</code>, <code>toDate</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/inventory-entries/cost-history/:productId</code></td><td><code>inventory-entries:cost-history</code></td><td>Historial de costos de compra de un producto.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/inventory-entries/:id</code></td><td><code>inventory-entries:read</code></td><td>Detalle con sus líneas.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/inventory-entries</code></td><td><code>inventory-entries:create</code></td><td>Registra una entrada (201).</td></tr>
+</table></div>
+<pre><code>POST /api/inventory-entries
+{
+  "supplierId": "cm4supp0000000000000001",
+  "warehouseId": "warehouse-1",
+  "entryDate": "2026-12-04",
+  "notes": "Factura del proveedor 1234",
+  "items": [
+    { "productId": "cm4prod0000000000000001", "quantity": 5, "unitCost": 14000 }
+  ]
+}</code></pre>
+<p><code>entryDate</code> es opcional (por defecto, ahora). Un producto solo puede aparecer en una línea. <code>unitCost</code> admite hasta 2 decimales.</p>
+<pre><code>201 Created  (para ADMIN; sin cost-history no aparecen "totalCost" ni "unitCost")
+{
+  "id": "cm4entr0000000000000001",
+  "supplierId": "cm4supp0000000000000001",
+  "supplierName": "Importadora Ejemplo",
+  "warehouseId": "warehouse-1",
+  "warehouseName": "Bodega 1",
+  "entryDate": "2026-12-04T00:00:00.000Z",
+  "notes": "Factura del proveedor 1234",
+  "createdById": "cm4user0000000000000003",
+  "creatorName": "Encargado de inventario",
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "itemCount": 1,
+  "totalQuantity": 5,
+  "totalCost": "70000.00",
+  "items": [{
+    "id": "cm4eitm0000000000000001",
+    "productId": "cm4prod0000000000000001",
+    "productName": "Refrigeradora 14 pies",
+    "productBarcode": "7501234567890",
+    "quantity": 5,
+    "unitCost": "14000.00"
+  }]
+}</code></pre>
+<pre><code>200 OK  (GET /api/inventory-entries/cost-history/:productId)
+[{ "entryId": "cm4entr0000000000000001", "entryDate": "2026-12-04T00:00:00.000Z", "supplierName": "Importadora Ejemplo", "warehouseName": "Bodega 1", "quantity": 5, "unitCost": "14000.00" }]</code></pre>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>400</code> «Agrega al menos un producto.»; «La cantidad debe ser al menos 1.»; «Un producto aparece en más de una línea…»</li>
+	<li><code>400</code> «El proveedor está inactivo. Reactívalo o elige otro.»; «El producto "…" está inactivo y no puede recibir entradas.»</li>
+	<li><code>404</code> proveedor, bodega, producto o entrada no encontrados.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="inventory-movements">Movimientos de inventario (kardex)</h2>
+<p>Bitácora de solo lectura: cada entrada (<code>ENTRY</code>) y cada venta confirmada (<code>EXIT</code>) deja un movimiento por producto y bodega con la cantidad antes y después. No hay ajustes manuales.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/inventory-movements</code></td><td><code>inventory-movements:read</code></td><td>Listado paginado con filtros (abajo).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/inventory-movements/users</code></td><td><code>inventory-movements:read</code></td><td>Usuarios que tienen movimientos, para el filtro <code>createdBy</code>: <code>[{ "id": "...", "fullName": "..." }]</code>.</td></tr>
+</table></div>
+<p>Query: <code>movementType</code> (<code>ENTRY</code> o <code>EXIT</code>), <code>startDate</code>, <code>endDate</code>, <code>productId</code>, <code>warehouseId</code>, <code>createdBy</code> (ID de usuario), <code>includeInactiveProducts</code> (<code>true</code>/<code>false</code>), <code>sortBy</code> (<code>createdAt</code>, <code>productName</code>, <code>quantity</code>), <code>sortOrder</code> (<code>asc</code>, <code>desc</code>), <code>page</code>, <code>limit</code>.</p>
+<pre><code>GET /api/inventory-movements?movementType=EXIT&amp;warehouseId=warehouse-1&amp;startDate=2026-12-01&amp;endDate=2026-12-04</code></pre>
+<pre><code>200 OK
+{
+  "data": [{
+    "id": "cm4move0000000000000001",
+    "productId": "cm4prod0000000000000001",
+    "productCode": "7501234567890",
+    "productName": "Refrigeradora 14 pies",
+    "warehouseId": "warehouse-1",
+    "warehouseName": "Bodega 1",
+    "type": "EXIT",
+    "quantity": 1,
+    "previousQuantity": 5,
+    "newQuantity": 4,
+    "referenceType": "SALE",
+    "referenceId": "cm4sale0000000000000001",
+    "userId": "cm4user0000000000000002",
+    "userFullName": "Vendedor de prueba",
+    "createdAt": "2026-12-04T15:30:00.000Z"
+  }],
+  "total": 1, "page": 1, "limit": 10, "totalPages": 1
+}</code></pre>
+<p><code>referenceType</code> es <code>INVENTORY_ENTRY</code> o <code>SALE</code>; <code>referenceId</code> es el ID de la entrada o de la venta.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>400</code> valores fuera de las listas permitidas o fechas inválidas («La fecha inicial no es válida.»).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="alerts">Alertas de existencias</h2>
+<p>Se calculan al consultar (no se guardan). Hay una alerta por cada par producto–bodega activo cuya cantidad no supera el umbral del producto; los productos con umbral 0 no alertan. El umbral se define con <a href="#products"><code>PATCH /api/products/:id/threshold</code></a>.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/alerts/low-stock</code></td><td><code>alerts:read</code></td><td>Lista de alertas (arreglo simple).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/alerts/low-stock/count</code></td><td><code>alerts:read</code></td><td>Contador del encabezado: <code>{ "count": 3 }</code>.</td></tr>
+</table></div>
+<pre><code>200 OK  (GET /api/alerts/low-stock)
+[{
+  "productId": "cm4prod0000000000000001",
+  "barcode": "7501234567890",
+  "productName": "Refrigeradora 14 pies",
+  "brandName": "Mabe",
+  "warehouseId": "warehouse-2",
+  "warehouseName": "Bodega 2",
+  "quantity": 0,
+  "lowStockThreshold": 3,
+  "status": "OUT"
+}]</code></pre>
+<p><code>status</code> es <code>OUT</code> con 0 unidades y <code>LOW</code> en otro caso.</p>
+
+<!-- ============================================================ -->
+<h2 id="sales">Ventas</h2>
+<p>Una venta se registra con cliente y líneas (producto, bodega, cantidad y descuento por unidad). El precio sale del producto. Estados:</p>
+<ul>
+	<li><code>PENDING_AUTHORIZATION</code>: necesita aprobación del administrador.</li>
+	<li><code>CONFIRMED</code>: aprobada; las existencias ya se descontaron. Lista para facturar.</li>
+	<li><code>IN_PROGRESS</code>: rechazada por el administrador; el vendedor la corrige con <code>PUT</code>.</li>
+	<li><code>INVOICED</code>: facturada, estado final.</li>
+</ul>
+<p>Una línea necesita autorización si su descuento supera C$100 por unidad (<code>DISCOUNT_OVER_LIMIT</code>) o si lleva cualquier descuento y el producto suma 3 o más unidades en la venta, contando todas sus líneas (<code>WHOLESALE_DISCOUNT</code>). Sin líneas que la necesiten, o si la registra un administrador, la venta se confirma al instante.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/sales</code></td><td><code>sales:read-own</code></td><td>Listado paginado. Query: <code>customerId</code>, <code>sellerId</code>, <code>status</code>, <code>from</code>, <code>to</code>, <code>page</code>, <code>limit</code>. Sin <code>sales:read-all</code> solo devuelve las ventas propias e ignora <code>sellerId</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/sales/pending-authorization</code></td><td><code>sales:authorize</code></td><td>Cola de autorización, paginada, con líneas. Query: <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/sales/:id</code></td><td><code>sales:read-own</code></td><td>Detalle con líneas. Una venta ajena responde 404 sin <code>sales:read-all</code>.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/sales</code></td><td><code>sales:create</code></td><td>Registra una venta (201). Queda <code>CONFIRMED</code> o <code>PENDING_AUTHORIZATION</code>.</td></tr>
+<tr><td class="m PUT">PUT</td><td><code>/api/sales/:id</code></td><td><code>sales:create</code></td><td>Reenvía una venta rechazada (<code>IN_PROGRESS</code>): reemplaza cliente, dirección y líneas y vuelve a evaluar la autorización. Solo su vendedor o un administrador.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/sales/:id/authorize</code></td><td><code>sales:authorize</code></td><td>Aprueba una venta pendiente: pasa a <code>CONFIRMED</code> y descuenta existencias.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/sales/:id/reject</code></td><td><code>sales:authorize</code></td><td>Rechaza una venta pendiente: vuelve a <code>IN_PROGRESS</code> con el motivo. Body: <code>{ "reason": "..." }</code> (5 a 300 caracteres).</td></tr>
+</table></div>
+<pre><code>POST /api/sales   (el mismo cuerpo sirve para PUT /api/sales/:id)
+{
+  "customerId": "cm4cust0000000000000001",
+  "shippingAddress": "Managua, km 5 carretera a Masaya",
+  "items": [
+    { "productId": "cm4prod0000000000000001", "warehouseId": "warehouse-1", "quantity": 2, "unitDiscount": 150 },
+    { "productId": "cm4prod0000000000000002", "warehouseId": "warehouse-2", "quantity": 1 }
+  ]
+}</code></pre>
+<p><code>shippingAddress</code> es opcional (sin envío queda <code>null</code>). <code>unitDiscount</code> es opcional (0) y no puede superar el precio. Un producto no puede repetirse con la misma bodega.</p>
+<pre><code>201 Created
+{
+  "id": "cm4sale0000000000000001",
+  "status": "PENDING_AUTHORIZATION",
+  "customerId": "cm4cust0000000000000001",
+  "customerName": "Hotel Ejemplo S.A.",
+  "sellerId": "cm4user0000000000000002",
+  "sellerName": "Vendedor de prueba",
+  "subtotal": "39500.00",
+  "discountTotal": "300.00",
+  "total": "39200.00",
+  "shippingAddress": "Managua, km 5 carretera a Masaya",
+  "authorizedById": null,
+  "authorizedByName": null,
+  "authorizedAt": null,
+  "rejectionReason": null,
+  "confirmedAt": null,
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "updatedAt": "2026-12-04T15:30:00.000Z",
+  "itemCount": 2,
+  "items": [{
+    "id": "cm4sitm0000000000000001",
+    "productId": "cm4prod0000000000000001",
+    "productName": "Refrigeradora 14 pies",
+    "productBarcode": "7501234567890",
+    "warehouseId": "warehouse-1",
+    "warehouseName": "Bodega 1",
+    "quantity": 2,
+    "unitPrice": "18500.00",
+    "unitDiscount": "150.00",
+    "subtotal": "36700.00",
+    "warrantyMonths": 12,
+    "authorizationReason": "DISCOUNT_OVER_LIMIT"
+  }, { "...": "segunda línea" }]
+}</code></pre>
+<p>Los montos de la venta no incluyen IVA; el IVA se suma al facturar. En el listado las ventas no traen <code>items</code>, solo <code>itemCount</code>.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «Existencias insuficientes de … en …» al confirmar (al crear sin autorización pendiente o al aprobar).</li>
+	<li><code>409</code> «La venta ya no está pendiente de autorización.»; «Solo se puede corregir una venta rechazada (en registro).»; «La venta cambió de estado mientras se corregía.»</li>
+	<li><code>400</code> «El cliente está inactivo…»; «El producto "…" está inactivo y no se puede vender.»; «El descuento de "…" no puede superar su precio…»; «Un producto aparece dos veces con la misma bodega…»</li>
+	<li><code>400</code> «El motivo debe tener entre 5 y 300 caracteres.»</li>
+	<li><code>404</code> venta, cliente, producto o bodega no encontrados.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="invoices">Facturas</h2>
+<p>Se factura una venta <code>CONFIRMED</code>; la venta pasa a <code>INVOICED</code>. La numeración es consecutiva desde 1, sin saltos, y se muestra con 6 dígitos (<code>000001</code>). La factura congela los datos del cliente y suma el IVA del 15 %. No hay endpoints para editar ni anular facturas.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/invoices/pending</code></td><td><code>invoices:create</code></td><td>Ventas confirmadas sin factura, con la factura que generarían. Query: <code>search</code> (cliente o vendedor), <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/invoices</code></td><td><code>invoices:read</code></td><td>Listado paginado. Query: <code>number</code> (<code>12</code> o <code>000012</code>), <code>customer</code> (nombre, RUC o cédula), <code>from</code>, <code>to</code>, <code>page</code>, <code>limit</code>.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/invoices/:id</code></td><td><code>invoices:read</code></td><td>Detalle con líneas.</td></tr>
+<tr><td class="m POST">POST</td><td><code>/api/invoices</code></td><td><code>invoices:create</code></td><td>Emite la factura de una venta (201). Body: <code>{ "saleId": "..." }</code>.</td></tr>
+</table></div>
+<pre><code>POST /api/invoices
+{ "saleId": "cm4sale0000000000000001" }</code></pre>
+<pre><code>201 Created
+{
+  "id": "cm4invc0000000000000001",
+  "number": 1,
+  "displayNumber": "000001",
+  "saleId": "cm4sale0000000000000001",
+  "issuedAt": "2026-12-04T16:00:00.000Z",
+  "issuedById": "cm4user0000000000000004",
+  "issuedByName": "Facturador de prueba",
+  "sellerName": "Vendedor de prueba",
+  "customerType": "COMPANY",
+  "customerName": "Hotel Ejemplo S.A.",
+  "customerIdCard": null,
+  "customerRuc": "J0310000000001",
+  "customerPhone": "2222-0000",
+  "customerAddress": "Managua, km 5 carretera a Masaya",
+  "subtotal": "39200.00",
+  "taxRate": "0.15",
+  "tax": "5880.00",
+  "total": "45080.00",
+  "items": [{
+    "productId": "cm4prod0000000000000001",
+    "productName": "Refrigeradora 14 pies",
+    "productBarcode": "7501234567890",
+    "quantity": 2,
+    "unitPrice": "18500.00",
+    "unitDiscount": "150.00",
+    "subtotal": "36700.00",
+    "warrantyMonths": 12
+  }, { "...": "segunda línea" }]
+}</code></pre>
+<p>En el listado las facturas no traen <code>items</code>. Cada elemento de <code>/pending</code> trae <code>saleId</code>, <code>customerId</code>, <code>sellerName</code>, <code>confirmedAt</code>, los datos del cliente, los montos con IVA y las líneas.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>409</code> «La venta no existe, no está confirmada o ya fue facturada.» (también si dos facturadores emiten la misma venta a la vez).</li>
+	<li><code>422</code> «Datos del cliente incompletos: falta el RUC.» (empresa sin RUC).</li>
+	<li><code>400</code> «El número de factura no es válido.»; «La fecha inicial no es válida.» <code>404</code> factura no encontrada.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="reports">Reportes</h2>
+<p>Solo el administrador. Todos exigen un periodo <code>from</code> y <code>to</code> (<code>YYYY-MM-DD</code>, hora de Nicaragua, ambos inclusivos). Responden <code>{ "data": [...] }</code> sin paginar; un periodo sin datos responde <code>{ "data": [] }</code>. Montos sin IVA.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m GET">GET</td><td><code>/api/reports/product-movement</code></td><td><code>reports:read</code></td><td>Productos más o menos vendidos. Query extra: <code>order</code> (<code>top</code> por defecto, o <code>bottom</code>), <code>limit</code> (20 por defecto, máximo 100).</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/reports/sales-by-seller</code></td><td><code>reports:read</code></td><td>Ventas por vendedor en el periodo.</td></tr>
+<tr><td class="m GET">GET</td><td><code>/api/reports/roi-by-entry</code></td><td><code>reports:read</code></td><td>Recuperación de la inversión por entrada de inventario (FIFO). Query extra: <code>productId</code> (solo las líneas de ese producto en cada entrada).</td></tr>
+</table></div>
+<pre><code>GET /api/reports/product-movement?from=2026-12-01&amp;to=2026-12-31&amp;order=top&amp;limit=5
+200 OK
+{ "data": [{ "productId": "cm4prod0000000000000001", "barcode": "7501234567890", "productName": "Refrigeradora 14 pies", "brandName": "Mabe", "unitsSold": 12, "revenue": "220200.00" }] }</code></pre>
+<pre><code>GET /api/reports/sales-by-seller?from=2026-12-01&amp;to=2026-12-31
+200 OK
+{ "data": [{ "sellerId": "cm4user0000000000000002", "sellerName": "Vendedor de prueba", "salesCount": 8, "subtotal": "150000.00", "discountTotal": "1200.00", "total": "148800.00" }] }</code></pre>
+<pre><code>GET /api/reports/roi-by-entry?from=2026-12-01&amp;to=2026-12-31
+200 OK
+{ "data": [{
+  "entryId": "cm4entr0000000000000001",
+  "entryDate": "2026-12-04T00:00:00.000Z",
+  "supplierName": "Importadora Ejemplo",
+  "productNames": ["Refrigeradora 14 pies"],
+  "invested": "70000.00",
+  "recovered": "73400.00",
+  "recoveredPercent": "104.86",
+  "recoveredAt": "2026-12-20T18:00:00.000Z",
+  "daysToRecover": 16
+}] }</code></pre>
+<p>En ROI, los ingresos de cada unidad vendida se atribuyen a la entrada más antigua con unidades disponibles (FIFO). <code>recoveredAt</code> y <code>daysToRecover</code> son <code>null</code> mientras la entrada no recupere su costo.</p>
+<h3>Errores comunes</h3>
+<ul>
+	<li><code>400</code> «La fecha inicial es obligatoria y debe ser válida.» / «La fecha final es obligatoria y debe ser válida.»; «El orden debe ser top o bottom.»; «El límite máximo es 100.»</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="uploadthing">Subida de imágenes</h2>
+<p>Las imágenes de productos y los logos de marcas se suben a UploadThing desde el cliente con su SDK; la API solo hace de servidor de rutas de UploadThing. Luego la URL resultante se envía en <code>images</code> del producto o en <code>logoUrl</code> de la marca.</p>
+<div class="table-wrap"><table>
+<tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
+<tr><td class="m">ALL</td><td><code>/api/uploadthing</code> y <code>/api/uploadthing/*</code></td><td><code>products:upload</code></td><td>Manejador de UploadThing. Rutas: <code>productImages</code> (hasta 10 imágenes de 4 MB) y <code>brandLogos</code> (1 imagen de 4 MB).</td></tr>
+</table></div>
+<p>Las devoluciones de llamada servidor a servidor de UploadThing (header <code>uploadthing-hook</code>) no llevan JWT; se validan con la firma <code>x-uploadthing-signature</code> dentro del manejador.</p>
+
+</main>
+</body>
+</html>
