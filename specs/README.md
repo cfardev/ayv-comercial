@@ -41,7 +41,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-012](tickets/T-012-discount-authorization.md) | Autorización de descuentos | 2 | T-011 | sí | done |
 | [T-013](tickets/T-013-sales-ui.md) | UI de ventas | 2 | T-011 | sí | done |
 | [T-014](tickets/T-014-invoicing-api.md) | API de facturación | 2 | T-011 | sí | done |
-| [T-015](tickets/T-015-invoicing-ui-print.md) | UI de facturación e impresión | 2 | T-014 | sí | in-progress |
+| [T-015](tickets/T-015-invoicing-ui-print.md) | UI de facturación e impresión | 2 | T-014 | sí | done |
 | [T-016](tickets/T-016-inventory-movements.md) | Kardex de movimientos | 3 | T-010, T-011 | sí | done |
 | [T-017](tickets/T-017-low-stock-alerts.md) | Alertas de bajo inventario | 3 | T-009 | sí | done |
 | [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | done |

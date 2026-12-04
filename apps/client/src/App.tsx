@@ -10,6 +10,8 @@ import { DashboardHomePage } from "@/pages/dashboard-home-page";
 import { InventoryEntriesPage } from "@/pages/inventory-entries-page";
 import { InventoryEntryCreatePage } from "@/pages/inventory-entry-create-page.js";
 import { InventoryMovementsPage } from "@/pages/inventory-movements-page.js";
+import { InvoicePrintPage } from "@/pages/invoice-print-page.js";
+import { InvoicesPage } from "@/pages/invoices-page.js";
 import { LoginPage } from "@/pages/login-page";
 import { MarcasPage } from "@/pages/marcas-page.js";
 import { ProductoCreatePage } from "@/pages/producto-create-page.js";
@@ -65,6 +67,7 @@ function DashboardRoutes() {
 				<Route path="ventas" element={<SalesPage />} />
 				<Route path="ventas/nueva" element={<SalesCreatePage />} />
 				<Route path="ventas/:id" element={<SalesDetailPage />} />
+				<Route path="facturacion" element={<InvoicesPage />} />
 				<Route path="*" element={<Navigate to="/" replace />} />
 			</Routes>
 		</DashboardLayout>
@@ -76,6 +79,15 @@ export default function App() {
 		<>
 			<Routes>
 				<Route path="/login" element={<LoginPage />} />
+				{/* Print view: outside the dashboard layout, so it prints without the menu. */}
+				<Route
+					path="/facturacion/:id"
+					element={
+						<ProtectedRoute>
+							<InvoicePrintPage />
+						</ProtectedRoute>
+					}
+				/>
 				{/* Route permissions come from the menu config (layouts/nav-items.ts). */}
 				<Route
 					path="/*"
