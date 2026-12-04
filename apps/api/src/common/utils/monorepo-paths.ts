@@ -30,7 +30,8 @@ const findMonorepoRoot = (startDir: string): string => {
 
 const MONOREPO_ROOT = findMonorepoRoot(__dirname);
 
-export const CLIENT_DIST_PATH = join(MONOREPO_ROOT, "dist", "client");
+// `vite build` output (apps/client/vite.config.ts `outDir`).
+export const CLIENT_DIST_PATH = join(MONOREPO_ROOT, "apps", "client", "dist");
 
 export const DOCS_PATH = join(MONOREPO_ROOT, "docs");
 

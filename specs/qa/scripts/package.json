@@ -1,0 +1,11 @@
+{
+	"name": "ayv-qa-scripts",
+	"private": true,
+	"type": "module",
+	"description": "T-021 QA scripts. Not a workspace: install with `npm i --no-package-lock` here.",
+	"dependencies": {
+		"@embedded-postgres/linux-x64": "17.5.0-beta.15",
+		"pg": "^8.16.0",
+		"playwright-core": "1.65.2"
+	}
+}

@@ -11,20 +11,31 @@ import {
 	SupplierForm,
 	type SupplierFormSubmitData,
 } from "@/modules/suppliers/components/supplier-form.js";
-import { useUpdateSupplier } from "@/modules/suppliers/hooks/use-suppliers.js";
+import {
+	useSupplier,
+	useUpdateSupplier,
+} from "@/modules/suppliers/hooks/use-suppliers.js";
 import type { Supplier } from "@/modules/suppliers/types/api.js";
 
 export function ProveedorEditPage() {
 	const navigate = useNavigate();
 	const { id } = useParams<{ id: string }>();
 	const location = useLocation();
-	const supplier = location.state?.supplier as Supplier | undefined;
+	const { data: supplier, isError } = useSupplier(
+		id,
+		location.state?.supplier as Supplier | undefined,
+	);
 
 	const updateSupplier = useUpdateSupplier();
 	const [formError, setFormError] = useState<string | null>(null);
 
-	if (!id || !supplier || supplier.id !== id) {
+	if (!id || isError) {
 		return <Navigate to="/proveedores" replace />;
+	}
+	if (!supplier) {
+		return (
+			<p className="text-muted-foreground p-4 text-sm md:p-6">Cargando…</p>
+		);
 	}
 
 	const supplierId = id;

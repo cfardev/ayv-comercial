@@ -47,7 +47,10 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | done |
 | [T-019](tickets/T-019-reports-ui-export.md) | UI de reportes y exportación | 3 | T-018 | sí | done |
 | [T-020](tickets/T-020-api-docs.md) | Documentación de la API | 4 | T-012, T-014, T-016, T-017, T-018 | sí | done |
-| [T-021](tickets/T-021-final-qa.md) | QA final contra RF/RNF | 4 | todos | no | in-progress |
+| [T-021](tickets/T-021-final-qa.md) | QA final contra RF/RNF | 4 | todos | no | done |
+| [T-022](tickets/T-022-harden-login-and-users.md) | Límite de login por IP y último admin atómico | 4 | T-021 | sí | todo |
+| [T-023](tickets/T-023-full-product-movement-report.md) | Reporte de productos con lista completa | 4 | T-021 | sí | todo |
+| [T-024](tickets/T-024-client-build-polish.md) | Pulido del cliente (bundle, build, consola) | 4 | T-021 | sí | todo |
 
 ## Tandas sugeridas
 
@@ -66,6 +69,7 @@ Calculadas con las dependencias y los `touches` de cada ticket. El orquestador l
 | 9 | T-015, T-019 | paralelo |
 | 10 | T-020 | solo |
 | 11 | T-021 | solo |
+| 12 | T-022, T-023, T-024 | paralelo |
 
 ## Reglas de paralelismo (D-11)
 

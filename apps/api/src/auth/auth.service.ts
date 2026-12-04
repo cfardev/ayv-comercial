@@ -171,6 +171,10 @@ export class AuthService {
 			where: { id: userId },
 		});
 		if (!user) return null;
+		// A token issued before deactivation must not keep the session alive.
+		if (user.status === "INACTIVE") {
+			throw new UnauthorizedException(INACTIVE_USER_MESSAGE);
+		}
 
 		const rolePayload = userRoleToResponse(user.role);
 		const permissions = await this.userPermissions.getPermissionNamesForUser(

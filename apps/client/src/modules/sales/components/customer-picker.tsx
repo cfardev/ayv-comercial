@@ -14,6 +14,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useCommandValue } from "@/hooks/use-command-value.js";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { cn } from "@/lib/utils";
 import type { Customer } from "@/modules/customers/types/api.js";
@@ -49,6 +50,7 @@ export function CustomerPicker({
 		selectedName ||
 		fallbackLabel;
 
+	const commandValue = useCommandValue(customers.map((c) => c.id));
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
@@ -71,7 +73,7 @@ export function CustomerPicker({
 				className="w-[var(--radix-popover-trigger-width)] p-0"
 				align="start"
 			>
-				<Command shouldFilter={false}>
+				<Command shouldFilter={false} {...commandValue}>
 					<CommandInput
 						placeholder="Nombre, cédula, RUC o teléfono…"
 						value={searchRaw}

@@ -108,6 +108,8 @@ export function CustomerForm({
 					<Select
 						value={type}
 						onValueChange={(value) => {
+							// Radix reports "" when `form.reset` swaps the value under it (editing a company).
+							if (!value) return;
 							form.setValue("type", value as CustomerType);
 							form.clearErrors(["idCard", "ruc"]);
 						}}

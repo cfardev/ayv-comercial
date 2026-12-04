@@ -14,6 +14,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useCommandValue } from "@/hooks/use-command-value";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import { useProducts } from "@/modules/products/hooks/use-products.js";
@@ -56,6 +57,7 @@ export function ProductCombobox({
 				: "";
 	}, [options, value, fallbackLabel]);
 
+	const commandValue = useCommandValue(options.map((item: Product) => item.id));
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
@@ -79,7 +81,7 @@ export function ProductCombobox({
 				className="w-[var(--radix-popover-trigger-width)] p-0"
 				align="start"
 			>
-				<Command shouldFilter={false}>
+				<Command shouldFilter={false} {...commandValue}>
 					<CommandInput
 						placeholder="Buscar producto..."
 						value={searchRaw}

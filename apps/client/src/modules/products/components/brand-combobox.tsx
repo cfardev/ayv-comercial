@@ -14,6 +14,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useCommandValue } from "@/hooks/use-command-value.js";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { cn } from "@/lib/utils";
 import { useBrands } from "@/modules/brands/hooks/use-brands.js";
@@ -48,6 +49,7 @@ export function BrandCombobox({
 		return hit?.name ?? (value ? (fallbackLabel ?? "") : "");
 	}, [brands, value, fallbackLabel]);
 
+	const commandValue = useCommandValue(brands.map((b) => b.id));
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
@@ -71,7 +73,7 @@ export function BrandCombobox({
 				className="w-[var(--radix-popover-trigger-width)] p-0"
 				align="start"
 			>
-				<Command shouldFilter={false}>
+				<Command shouldFilter={false} {...commandValue}>
 					<CommandInput
 						placeholder="Buscar marca…"
 						value={searchRaw}

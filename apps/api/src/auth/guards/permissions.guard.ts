@@ -29,7 +29,7 @@ export class PermissionsGuard implements CanActivate {
 
 	async canActivate(context: ExecutionContext): Promise<boolean> {
 		const request = context.switchToHttp().getRequest<AuthedRequest>();
-		if (isUploadThingHookRequest(request.headers)) {
+		if (isUploadThingHookRequest(request)) {
 			return true;
 		}
 

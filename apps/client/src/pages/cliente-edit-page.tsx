@@ -8,7 +8,10 @@ import {
 } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CustomerForm } from "@/modules/customers/components/customer-form.js";
-import { useUpdateCustomer } from "@/modules/customers/hooks/use-customers.js";
+import {
+	useCustomer,
+	useUpdateCustomer,
+} from "@/modules/customers/hooks/use-customers.js";
 import type {
 	Customer,
 	CustomerPayload,
@@ -18,13 +21,21 @@ export function ClienteEditPage() {
 	const navigate = useNavigate();
 	const { id } = useParams<{ id: string }>();
 	const location = useLocation();
-	const customer = location.state?.customer as Customer | undefined;
+	const { data: customer, isError } = useCustomer(
+		id,
+		location.state?.customer as Customer | undefined,
+	);
 
 	const updateCustomer = useUpdateCustomer();
 	const [formError, setFormError] = useState<string | null>(null);
 
-	if (!id || !customer || customer.id !== id) {
+	if (!id || isError) {
 		return <Navigate to="/clientes" replace />;
+	}
+	if (!customer) {
+		return (
+			<p className="text-muted-foreground p-4 text-sm md:p-6">Cargando…</p>
+		);
 	}
 
 	const customerId = id;

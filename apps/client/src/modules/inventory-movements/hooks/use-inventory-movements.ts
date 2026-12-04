@@ -22,7 +22,8 @@ function fetchMovements(
 	filters: InventoryMovementFilters,
 	fallbackMessage = "Error al obtener movimientos de inventario",
 ): Promise<PaginatedResponse<InventoryMovement>> {
-	const params = new URLSearchParams();
+	// S-07: the kardex is an audit log, so movements of deactivated products stay listed.
+	const params = new URLSearchParams({ includeInactiveProducts: "true" });
 	for (const [key, value] of Object.entries(filters)) {
 		if (value) params.set(key, String(value));
 	}

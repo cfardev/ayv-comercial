@@ -14,6 +14,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useCommandValue } from "@/hooks/use-command-value.js";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { useStock } from "@/modules/inventory-stock/hooks/use-stock.js";
 import type { StockItem } from "@/modules/inventory-stock/types/api.js";
@@ -34,6 +35,9 @@ export function ProductPicker({
 	});
 	const products = data?.data ?? [];
 
+	const commandValue = useCommandValue(
+		products.filter((p) => p.stockTotal > 0).map((p) => p.id),
+	);
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
@@ -51,7 +55,7 @@ export function ProductPicker({
 				className="w-[var(--radix-popover-trigger-width)] p-0 md:w-[28rem]"
 				align="start"
 			>
-				<Command shouldFilter={false}>
+				<Command shouldFilter={false} {...commandValue}>
 					<CommandInput
 						placeholder="Nombre, marca o código…"
 						value={searchRaw}

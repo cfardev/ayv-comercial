@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePaginationState } from "@/hooks/use-pagination-state";
+import { formatMoney } from "@/modules/products/utils/format-money.js";
 import { PendingSaleCard } from "@/modules/sales/authorization/components/pending-sale-card.js";
 import { RejectSaleDialog } from "@/modules/sales/authorization/components/reject-sale-dialog.js";
 import {
@@ -10,6 +11,7 @@ import {
 	usePendingSales,
 } from "@/modules/sales/authorization/hooks/use-sale-authorizations.js";
 import type { PendingSale } from "@/modules/sales/authorization/types/api.js";
+import { ConfirmDialog } from "@/modules/users/components/confirm-dialog.js";
 
 export function SalesAuthorizationsPage() {
 	const { page, setPage, pageSize, setPageSize } = usePaginationState(10);
@@ -17,6 +19,8 @@ export function SalesAuthorizationsPage() {
 	const sales = data?.data ?? [];
 	const authorize = useAuthorizeSale();
 	const [rejecting, setRejecting] = useState<PendingSale | null>(null);
+	// Authorizing confirms the sale and takes stock out; it cannot be undone (BR-SAL-08).
+	const [confirming, setConfirming] = useState<PendingSale | null>(null);
 
 	// Handling the last sale of the last page leaves that page empty: step back.
 	const totalPages = Math.max(1, data?.totalPages ?? 1);
@@ -30,6 +34,8 @@ export function SalesAuthorizationsPage() {
 			toast.success(`Venta de ${sale.customerName} autorizada y confirmada`);
 		} catch (e) {
 			toast.error((e as Error).message);
+		} finally {
+			setConfirming(null);
 		}
 	}
 
@@ -64,7 +70,7 @@ export function SalesAuthorizationsPage() {
 							<PendingSaleCard
 								sale={sale}
 								busy={authorize.isPending && authorize.variables === sale.id}
-								onAuthorize={handleAuthorize}
+								onAuthorize={setConfirming}
 								onReject={setRejecting}
 							/>
 						</li>
@@ -85,6 +91,22 @@ export function SalesAuthorizationsPage() {
 			)}
 
 			<RejectSaleDialog sale={rejecting} onClose={() => setRejecting(null)} />
+
+			<ConfirmDialog
+				open={confirming !== null}
+				onOpenChange={(open) => {
+					if (!open && !authorize.isPending) setConfirming(null);
+				}}
+				title="¿Autorizar esta venta?"
+				description={
+					confirming
+						? `La venta de ${confirming.customerName} por ${formatMoney(confirming.total)} se confirma y sus productos salen de bodega. Una venta confirmada no se puede anular.`
+						: ""
+				}
+				confirmLabel="Autorizar"
+				isLoading={authorize.isPending}
+				onConfirm={() => confirming && handleAuthorize(confirming)}
+			/>
 		</div>
 	);
 }

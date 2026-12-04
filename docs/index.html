@@ -243,11 +243,12 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
 <div class="table-wrap"><table>
 <tr><th>Código</th><th>Cuándo</th></tr>
 <tr><td><code>400</code></td><td>Validación del cuerpo o la query, o regla de negocio (p. ej. «El producto ya está inactivo.»).</td></tr>
-<tr><td><code>401</code></td><td>Sin token, token inválido o vencido; credenciales incorrectas.</td></tr>
+<tr><td><code>401</code></td><td>Sin token, token inválido o vencido; credenciales incorrectas; <code>/api/auth/me</code> con el token de un usuario desactivado.</td></tr>
 <tr><td><code>403</code></td><td>Falta el permiso, usuario desactivado o cuenta bloqueada.</td></tr>
 <tr><td><code>404</code></td><td>El recurso no existe (o, en ventas, no es del vendedor que consulta).</td></tr>
-<tr><td><code>409</code></td><td>Duplicado, transición de estado inválida o existencias insuficientes.</td></tr>
+<tr><td><code>409</code></td><td>Duplicado, transición de estado inválida o existencias insuficientes. Si dos altas iguales llegan a la vez, la segunda recibe «Ya existe un registro con esos datos.».</td></tr>
 <tr><td><code>422</code></td><td>Datos incompletos para completar la operación (p. ej. facturar a una empresa sin RUC).</td></tr>
+<tr><td><code>500</code></td><td>Error inesperado. En producción el mensaje es siempre «Error interno del servidor»; el detalle queda en el log.</td></tr>
 </table></div>
 
 <!-- ============================================================ -->
@@ -804,7 +805,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...</code></pre>
 <tr><th>Método</th><th>Ruta</th><th>Permiso</th><th>Descripción</th></tr>
 <tr><td class="m">ALL</td><td><code>/api/uploadthing</code> y <code>/api/uploadthing/*</code></td><td><code>products:upload</code></td><td>Manejador de UploadThing. Rutas: <code>productImages</code> (hasta 10 imágenes de 4 MB) y <code>brandLogos</code> (1 imagen de 4 MB).</td></tr>
 </table></div>
-<p>Las devoluciones de llamada servidor a servidor de UploadThing (header <code>uploadthing-hook</code>) no llevan JWT; se validan con la firma <code>x-uploadthing-signature</code> dentro del manejador.</p>
+<p>Las devoluciones de llamada servidor a servidor de UploadThing (header <code>uploadthing-hook</code>) no llevan JWT; se validan con la firma <code>x-uploadthing-signature</code> dentro del manejador. Ese header solo se acepta en <code>/api/uploadthing</code>: en cualquier otra ruta se exige el token.</p>
 
 </main>
 </body>

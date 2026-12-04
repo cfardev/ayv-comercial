@@ -18,7 +18,7 @@ export class JwtAuthGuard extends AuthGuard("jwt") implements CanActivate {
 		const req = context.switchToHttp().getRequest<{
 			headers: Record<string, string | string[] | undefined>;
 		}>();
-		if (isUploadThingHookRequest(req.headers)) {
+		if (isUploadThingHookRequest(req)) {
 			return true;
 		}
 

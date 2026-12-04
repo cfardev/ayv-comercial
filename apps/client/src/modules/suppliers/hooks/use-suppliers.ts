@@ -120,6 +120,28 @@ async function reactivateSupplier(id: string): Promise<Supplier> {
 	return response.json() as Promise<Supplier>;
 }
 
+async function fetchSupplier(id: string): Promise<Supplier> {
+	const response = await authFetch(`${API_BASE}/suppliers/${id}`);
+	if (!response.ok) {
+		const error = await response.json().catch(() => ({}));
+		throw new Error(
+			(error as { message?: string }).message ??
+				"Error al obtener el proveedor",
+		);
+	}
+	return response.json() as Promise<Supplier>;
+}
+
+/** Edit pages: seeded from the router state, refetched by id so a reload keeps the data. */
+export function useSupplier(id: string | undefined, initial?: Supplier) {
+	return useQuery({
+		queryKey: [...suppliersQueryKeyRoot, "detail", id],
+		queryFn: () => fetchSupplier(id as string),
+		enabled: Boolean(id),
+		initialData: initial?.id === id ? initial : undefined,
+	});
+}
+
 export function useSuppliers(filters: SupplierFilters) {
 	return useQuery({
 		queryKey: [...suppliersQueryKeyRoot, filters],

@@ -1,11 +1,13 @@
 import {
 	type ArgumentsHost,
 	Catch,
+	ConflictException,
 	type ExceptionFilter,
 	HttpException,
 	HttpStatus,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
+import { Prisma } from "../../../generated/prisma/client.js";
 
 type HttpExceptionResponse = {
 	message?: string | string[];
@@ -17,7 +19,13 @@ type HttpExceptionResponse = {
 export class CatchEverythingFilter implements ExceptionFilter {
 	constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
 
-	catch(exception: unknown, host: ArgumentsHost): void {
+	catch(error: unknown, host: ArgumentsHost): void {
+		// Two simultaneous inserts can both pass a service's duplicate check; the unique index rejects one.
+		const exception =
+			error instanceof Prisma.PrismaClientKnownRequestError &&
+			error.code === "P2002"
+				? new ConflictException("Ya existe un registro con esos datos.")
+				: error;
 		const { httpAdapter } = this.httpAdapterHost;
 		const ctx = host.switchToHttp();
 		const request = ctx.getRequest<{
@@ -56,6 +64,10 @@ export class CatchEverythingFilter implements ExceptionFilter {
 				responseBody.error = parsedResponse.error ?? exception.name;
 				responseBody.details = exceptionResponse;
 			}
+		} else if (isProduction) {
+			// Unexpected errors can carry SQL or stack details; pino-http logs the real error.
+			responseBody.message = "Error interno del servidor";
+			responseBody.error = "InternalServerError";
 		} else if (exception instanceof Error) {
 			responseBody.message = exception.message;
 			responseBody.error = exception.name;

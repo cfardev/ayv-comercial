@@ -98,6 +98,27 @@ async function reactivateCustomer(id: string): Promise<Customer> {
 	return response.json() as Promise<Customer>;
 }
 
+async function fetchCustomer(id: string): Promise<Customer> {
+	const response = await authFetch(`${API_BASE}/customers/${id}`);
+	if (!response.ok) {
+		const error = await response.json().catch(() => ({}));
+		throw new Error(
+			(error as { message?: string }).message ?? "Error al obtener el cliente",
+		);
+	}
+	return response.json() as Promise<Customer>;
+}
+
+/** Edit pages: seeded from the router state, refetched by id so a reload keeps the data. */
+export function useCustomer(id: string | undefined, initial?: Customer) {
+	return useQuery({
+		queryKey: [...customersQueryKeyRoot, "detail", id],
+		queryFn: () => fetchCustomer(id as string),
+		enabled: Boolean(id),
+		initialData: initial?.id === id ? initial : undefined,
+	});
+}
+
 export function useCustomers(filters: CustomerFilters) {
 	return useQuery({
 		queryKey: [...customersQueryKeyRoot, filters],

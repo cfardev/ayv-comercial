@@ -108,6 +108,19 @@ describe("fetchAllMovementsForExport", () => {
 		expect(url).toContain("page=1");
 	});
 
+	it("S-07: keeps movements of deactivated products (audit log)", async () => {
+		mockAuthFetch.mockResolvedValue({
+			ok: true,
+			json: () => Promise.resolve(makePage([], 0, 1, 100)),
+		});
+
+		await fetchAllMovementsForExport({});
+
+		expect(mockAuthFetch.mock.calls[0][0]).toContain(
+			"includeInactiveProducts=true",
+		);
+	});
+
 	it("increments page parameter on subsequent requests", async () => {
 		mockAuthFetch
 			.mockResolvedValueOnce({

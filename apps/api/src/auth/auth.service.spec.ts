@@ -208,5 +208,15 @@ describe("AuthService", () => {
 				permissions: ["users:read"],
 			});
 		});
+
+		it("rejects a token of a user deactivated after it was issued (401)", async () => {
+			prisma.user.findUnique.mockResolvedValue(
+				makeUser({ status: "INACTIVE" }),
+			);
+
+			await expect(service.getMe("user-1")).rejects.toBeInstanceOf(
+				UnauthorizedException,
+			);
+		});
 	});
 });

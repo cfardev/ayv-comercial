@@ -14,6 +14,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useCommandValue } from "@/hooks/use-command-value.js";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { cn } from "@/lib/utils";
 import { useSuppliersPicker } from "@/modules/suppliers/hooks/use-suppliers.js";
@@ -46,6 +47,7 @@ export function SupplierPicker({
 		[suppliers, value, selectedName],
 	);
 
+	const commandValue = useCommandValue(suppliers.map((s) => s.id));
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
@@ -68,7 +70,7 @@ export function SupplierPicker({
 				className="w-[var(--radix-popover-trigger-width)] p-0"
 				align="start"
 			>
-				<Command shouldFilter={false}>
+				<Command shouldFilter={false} {...commandValue}>
 					<CommandInput
 						placeholder="Nombre o RUC…"
 						value={searchRaw}
