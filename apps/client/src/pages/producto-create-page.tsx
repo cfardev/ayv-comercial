@@ -3,10 +3,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context.js";
-import {
-	hasPermissionOrSystemAdmin,
-	PERMISSION_KEYS,
-} from "@/lib/permission-keys.js";
+import { PERMISSION_KEYS } from "@/lib/permission-keys.js";
 import { ProductForm } from "@/modules/products/components/product-form.js";
 import { useCreateProduct } from "@/modules/products/hooks/use-products.js";
 import type { ProductFormValues } from "@/modules/products/types/schema.js";
@@ -14,12 +11,8 @@ import { buildCreateProductPayload } from "@/modules/products/utils/build-produc
 
 export function ProductoCreatePage() {
 	const navigate = useNavigate();
-	const { user } = useAuth();
-	const canCreate = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_CREATE,
-		user?.role?.slug,
-	);
+	const { can } = useAuth();
+	const canCreate = can(PERMISSION_KEYS.PRODUCTS_CREATE);
 
 	const createProduct = useCreateProduct();
 	const [formError, setFormError] = useState<string | null>(null);
@@ -59,8 +52,8 @@ export function ProductoCreatePage() {
 						Nuevo producto
 					</h1>
 					<p className="text-muted-foreground text-sm">
-						Completa los datos; el código y al menos una imagen son
-						obligatorios.
+						Completa los datos; el código de barras, el costo, el precio y al
+						menos una imagen son obligatorios.
 					</p>
 				</div>
 			</div>

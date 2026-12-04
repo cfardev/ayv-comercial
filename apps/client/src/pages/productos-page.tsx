@@ -1,6 +1,7 @@
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,10 +15,7 @@ import {
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { usePaginationState } from "@/hooks/use-pagination-state";
 import { useAuth } from "@/lib/auth-context.js";
-import {
-	hasPermissionOrSystemAdmin,
-	PERMISSION_KEYS,
-} from "@/lib/permission-keys.js";
+import { PERMISSION_KEYS } from "@/lib/permission-keys.js";
 import { useBrandsList } from "@/modules/brands/hooks/use-brands.js";
 import { ProductsTable } from "@/modules/products/components/products-table.js";
 import { UpdatePricingDialog } from "@/modules/products/components/update-pricing-dialog.js";
@@ -30,6 +28,7 @@ import {
 } from "@/modules/products/hooks/use-products.js";
 import type {
 	Product,
+	ProductDeactivationInfo,
 	UpdatePricingPayload,
 } from "@/modules/products/types/api.js";
 import { ConfirmDialog } from "@/modules/users/components/confirm-dialog.js";
@@ -46,37 +45,13 @@ const DEBOUNCE_DELAY = 300;
 
 export function ProductosPage() {
 	const navigate = useNavigate();
-	const { user } = useAuth();
-	const canCreate = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_CREATE,
-		user?.role?.slug,
-	);
-	const canEdit = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_UPDATE,
-		user?.role?.slug,
-	);
-	const canDeactivate = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_DEACTIVATE,
-		user?.role?.slug,
-	);
-	const canReactivate = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_REACTIVATE,
-		user?.role?.slug,
-	);
-	const canViewCost = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_VIEW_COST,
-		user?.role?.slug,
-	);
-	const canUpdatePricing = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_PRICING,
-		user?.role?.slug,
-	);
+	const { can } = useAuth();
+	const canCreate = can(PERMISSION_KEYS.PRODUCTS_CREATE);
+	const canEdit = can(PERMISSION_KEYS.PRODUCTS_UPDATE);
+	const canDeactivate = can(PERMISSION_KEYS.PRODUCTS_DEACTIVATE);
+	const canReactivate = can(PERMISSION_KEYS.PRODUCTS_REACTIVATE);
+	const canViewCost = can(PERMISSION_KEYS.PRODUCTS_VIEW_COST);
+	const canUpdatePricing = can(PERMISSION_KEYS.PRODUCTS_PRICING);
 
 	const [search, setSearch] = useState("");
 	const debouncedSearch = useDebounce(search, DEBOUNCE_DELAY);
@@ -89,8 +64,8 @@ export function ProductosPage() {
 		open: boolean;
 		product: Product | null;
 		action: "deactivate" | "reactivate" | null;
-		salesCount: number;
-	}>({ open: false, product: null, action: null, salesCount: 0 });
+		info: ProductDeactivationInfo | null;
+	}>({ open: false, product: null, action: null, info: null });
 
 	const [pricingDialogOpen, setPricingDialogOpen] = useState(false);
 	const [pricingProduct, setPricingProduct] = useState<Product | null>(null);
@@ -99,7 +74,7 @@ export function ProductosPage() {
 	const [pendingDeactivateId, setPendingDeactivateId] = useState<string | null>(
 		null,
 	);
-	const { data: deactivationInfo } =
+	const { data: deactivationInfo, error: deactivationInfoError } =
 		useProductDeactivationInfo(pendingDeactivateId);
 
 	const { data: brandsData } = useBrandsList({
@@ -114,7 +89,7 @@ export function ProductosPage() {
 
 	const { data: productsData, isLoading: productsLoading } = useProducts({
 		search: debouncedSearch || undefined,
-		status: status === "ALL" ? undefined : status,
+		status,
 		brandId: brandId === "ALL" ? undefined : brandId,
 		page,
 		limit: pageSize,
@@ -138,10 +113,16 @@ export function ProductosPage() {
 			open: true,
 			product,
 			action: "deactivate",
-			salesCount: deactivationInfo.salesCount,
+			info: deactivationInfo,
 		});
 		setPendingDeactivateId(null);
 	}, [deactivationInfo, pendingDeactivateId, products]);
+
+	useEffect(() => {
+		if (!deactivationInfoError) return;
+		toast.error(deactivationInfoError.message);
+		setPendingDeactivateId(null);
+	}, [deactivationInfoError]);
 
 	function handleEdit(product: Product) {
 		navigate(`/productos/${product.id}/editar`);
@@ -176,7 +157,7 @@ export function ProductosPage() {
 			open: true,
 			product,
 			action: "reactivate",
-			salesCount: 0,
+			info: null,
 		});
 	}
 
@@ -184,35 +165,22 @@ export function ProductosPage() {
 		const { product, action } = confirmDialog;
 		if (!product || !action) return;
 
-		if (action === "deactivate") {
-			try {
-				const result = await deactivateProduct.mutateAsync(product.id);
+		const mutation =
+			action === "deactivate" ? deactivateProduct : reactivateProduct;
+		mutation.mutate(product.id, {
+			onSuccess: () =>
 				setConfirmDialog({
 					open: false,
 					product: null,
 					action: null,
-					salesCount: 0,
-				});
-				// If there were sales, the backend returned the count — we already allowed it
-				void result;
-			} catch {
-				// Error already shown via toast or form error
-			}
-		} else {
-			reactivateProduct.mutate(product.id, {
-				onSuccess: () =>
-					setConfirmDialog({
-						open: false,
-						product: null,
-						action: null,
-						salesCount: 0,
-					}),
-			});
-		}
+					info: null,
+				}),
+			onError: (e) => toast.error(e.message),
+		});
 	}
 
 	function buildConfirmProps() {
-		const { product, action, salesCount } = confirmDialog;
+		const { product, action, info } = confirmDialog;
 		if (!product || !action)
 			return {
 				title: "",
@@ -222,13 +190,19 @@ export function ProductosPage() {
 			};
 
 		if (action === "deactivate") {
+			const stockTotal = info?.stockTotal ?? 0;
+			const pendingSales = info?.pendingSalesCount ?? 0;
+			const stockWarning =
+				stockTotal > 0
+					? ` Todavía tiene ${stockTotal} unidad${stockTotal === 1 ? "" : "es"} en existencia.`
+					: "";
 			const salesWarning =
-				salesCount > 0
-					? ` Este producto tiene ${salesCount} venta${salesCount > 1 ? "s" : ""} registrada${salesCount > 1 ? "s" : ""}. La desactivación no afecta el historial.`
+				pendingSales > 0
+					? ` Aparece en ${pendingSales} venta${pendingSales === 1 ? "" : "s"} pendiente${pendingSales === 1 ? "" : "s"}.`
 					: "";
 			return {
 				title: "Desactivar producto",
-				description: `¿Desactivar "${product.name}"? No aparecerá en ventas nuevas.${salesWarning}`,
+				description: `¿Desactivar "${product.name}"? No aparecerá en ventas nuevas.${stockWarning}${salesWarning}`,
 				confirmLabel: "Desactivar",
 				variant: "destructive" as const,
 			};
@@ -252,7 +226,7 @@ export function ProductosPage() {
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight">Productos</h1>
 					<p className="text-muted-foreground text-sm">
-						Catálogo de productos con imágenes ({total} en esta vista).
+						Catálogo con existencias por bodega ({total} en esta vista).
 					</p>
 				</div>
 				{canCreate ? (
@@ -271,7 +245,7 @@ export function ProductosPage() {
 				<div className="relative flex-1 min-w-[200px]">
 					<IconSearch className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
-						placeholder="Buscar por código, nombre o descripción…"
+						placeholder="Buscar por nombre, marca o código de barras…"
 						className="pl-9"
 						value={search}
 						onChange={(e) => {
@@ -357,7 +331,7 @@ export function ProductosPage() {
 							open: false,
 							product: null,
 							action: null,
-							salesCount: 0,
+							info: null,
 						});
 						setPendingDeactivateId(null);
 					}

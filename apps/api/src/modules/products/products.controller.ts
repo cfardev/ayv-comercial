@@ -15,7 +15,6 @@ import type { Request } from "express";
 import { RequirePermissions } from "../../auth/decorators/require-permissions.decorator.js";
 import { PermissionsGuard } from "../../auth/guards/permissions.guard.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
-import { canViewCost } from "../../common/utils/cost-visibility.js";
 import {
 	CreateProductDto,
 	ListProductsDto,
@@ -23,7 +22,10 @@ import {
 	UpdateProductDto,
 } from "./dto/index.js";
 import type { UpdatePricingResult } from "./entities/price-history.entity.js";
-import type { ProductEntity } from "./entities/product.entity.js";
+import type {
+	ProductDeactivationInfo,
+	ProductEntity,
+} from "./entities/product.entity.js";
 import type {
 	PaginatedResult,
 	ProductFilters,
@@ -43,17 +45,6 @@ interface AuthenticatedRequest extends Request {
 export class ProductsController {
 	constructor(private readonly productsService: ProductsService) {}
 
-	/** Check if request user can view cost fields based on role permissions. */
-	private canViewCost(req: AuthenticatedRequest): boolean {
-		return canViewCost(req.user?.roleSlug);
-	}
-
-	/** Remove cost from product entity if user lacks cost visibility. */
-	private stripCost<T extends Partial<ProductEntity>>(entity: T): T {
-		const { cost: _, ...rest } = entity;
-		return { ...rest, cost: undefined } as T;
-	}
-
 	@Get()
 	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_READ)
 	async findAll(
@@ -62,7 +53,7 @@ export class ProductsController {
 	): Promise<PaginatedResult<ProductEntity>> {
 		const filters: ProductFilters = {
 			search: query.search,
-			status: query.status as ProductFilters["status"],
+			status: query.status,
 			brandId: query.brandId,
 			page: query.page ? Number(query.page) : undefined,
 			limit: query.limit ? Number(query.limit) : undefined,
@@ -77,16 +68,7 @@ export class ProductsController {
 			if (!Number.isNaN(n)) filters.maxPrice = n;
 		}
 
-		const result = await this.productsService.findAll(filters);
-
-		if (!this.canViewCost(req)) {
-			return {
-				...result,
-				data: result.data.map((p) => this.stripCost(p)),
-			};
-		}
-
-		return result;
+		return this.productsService.findAll(filters, req.user.roleSlug);
 	}
 
 	@Get(":id")
@@ -95,11 +77,7 @@ export class ProductsController {
 		@Param("id") id: string,
 		@Req() req: AuthenticatedRequest,
 	): Promise<ProductEntity> {
-		const product = await this.productsService.findOne(id);
-		if (!this.canViewCost(req)) {
-			return this.stripCost(product);
-		}
-		return product;
+		return this.productsService.findOne(id, req.user.roleSlug);
 	}
 
 	@Post()
@@ -109,7 +87,7 @@ export class ProductsController {
 		@Body() dto: CreateProductDto,
 		@Req() req: AuthenticatedRequest,
 	): Promise<ProductEntity> {
-		return this.productsService.create(dto, req.user.userId);
+		return this.productsService.create(dto, req.user.userId, req.user.roleSlug);
 	}
 
 	@Patch(":id")
@@ -119,14 +97,19 @@ export class ProductsController {
 		@Body() dto: UpdateProductDto,
 		@Req() req: AuthenticatedRequest,
 	): Promise<ProductEntity> {
-		return this.productsService.update(id, dto, req.user.userId);
+		return this.productsService.update(
+			id,
+			dto,
+			req.user.userId,
+			req.user.roleSlug,
+		);
 	}
 
 	@Get(":id/deactivation-info")
-	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_READ)
+	@RequirePermissions(PERMISSION_KEYS.PRODUCTS_DEACTIVATE)
 	async getDeactivationInfo(
 		@Param("id") id: string,
-	): Promise<{ productName: string; salesCount: number }> {
+	): Promise<ProductDeactivationInfo> {
 		return this.productsService.getDeactivationInfo(id);
 	}
 
@@ -136,8 +119,12 @@ export class ProductsController {
 	async deactivate(
 		@Param("id") id: string,
 		@Req() req: AuthenticatedRequest,
-	): Promise<{ product: ProductEntity; salesCount: number }> {
-		return this.productsService.deactivate(id, req.user.userId);
+	): Promise<ProductEntity> {
+		return this.productsService.deactivate(
+			id,
+			req.user.userId,
+			req.user.roleSlug,
+		);
 	}
 
 	@Post(":id/reactivate")
@@ -147,7 +134,11 @@ export class ProductsController {
 		@Param("id") id: string,
 		@Req() req: AuthenticatedRequest,
 	): Promise<ProductEntity> {
-		return this.productsService.reactivate(id, req.user.userId);
+		return this.productsService.reactivate(
+			id,
+			req.user.userId,
+			req.user.roleSlug,
+		);
 	}
 
 	@Patch(":id/pricing")

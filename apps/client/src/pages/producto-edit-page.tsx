@@ -4,10 +4,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context.js";
-import {
-	hasPermissionOrSystemAdmin,
-	PERMISSION_KEYS,
-} from "@/lib/permission-keys.js";
+import { PERMISSION_KEYS } from "@/lib/permission-keys.js";
 import { ProductForm } from "@/modules/products/components/product-form.js";
 import {
 	useProduct,
@@ -19,13 +16,9 @@ import { buildUpdateProductPayload } from "@/modules/products/utils/build-produc
 export function ProductoEditPage() {
 	const navigate = useNavigate();
 	const { id } = useParams<{ id: string }>();
-	const { user } = useAuth();
+	const { can } = useAuth();
 
-	const canEdit = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.PRODUCTS_UPDATE,
-		user?.role?.slug,
-	);
+	const canEdit = can(PERMISSION_KEYS.PRODUCTS_UPDATE);
 
 	const { data: product, isLoading, isError } = useProduct(id ?? null);
 	const updateProduct = useUpdateProduct();

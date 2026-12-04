@@ -7,6 +7,7 @@ import {
 	IsNumber,
 	IsOptional,
 	IsString,
+	Max,
 	MaxLength,
 	Min,
 	ValidateIf,
@@ -31,14 +32,21 @@ export class CreateProductDto {
 	features?: string;
 
 	@Type(() => Number)
-	@IsNumber()
-	@Min(0.01)
+	@IsNumber({}, { message: "El costo debe ser un número." })
+	@Min(0, { message: "El costo no puede ser negativo." })
 	cost!: number;
 
 	@Type(() => Number)
-	@IsNumber()
-	@Min(0.01)
+	@IsNumber({}, { message: "El precio debe ser un número." })
+	@Min(0, { message: "El precio no puede ser negativo." })
 	price!: number;
+
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt({ message: "La garantía debe ser un número entero de meses." })
+	@Min(0, { message: "La garantía no puede ser negativa." })
+	@Max(120, { message: "La garantía no puede superar 120 meses." })
+	warrantyMonths?: number;
 
 	@IsIn(["existing", "new"])
 	brandMode!: "existing" | "new";
@@ -58,10 +66,4 @@ export class CreateProductDto {
 	@Type(() => ProductImageInputDto)
 	@ArrayMinSize(1)
 	images!: ProductImageInputDto[];
-
-	@IsOptional()
-	@Type(() => Number)
-	@IsInt()
-	@Min(0)
-	lowStockThreshold?: number;
 }

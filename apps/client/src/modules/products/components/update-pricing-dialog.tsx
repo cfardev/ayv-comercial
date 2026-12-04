@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Product, UpdatePricingPayload } from "../types/api.js";
+import { formatMoney } from "../utils/format-money.js";
 
 interface UpdatePricingDialogProps {
 	open: boolean;
@@ -25,16 +26,6 @@ interface UpdatePricingDialogProps {
 function calcMarginPercent(cost: number, price: number): number | null {
 	if (cost <= 0) return null;
 	return ((price - cost) / cost) * 100;
-}
-
-function formatMoney(value: string | number): string {
-	const n = Number(value);
-	if (Number.isNaN(n)) return String(value);
-	return new Intl.NumberFormat("es-AR", {
-		style: "currency",
-		currency: "ARS",
-		maximumFractionDigits: 2,
-	}).format(n);
 }
 
 function MarginBadge({ margin }: { margin: number | null }) {
@@ -73,7 +64,7 @@ export function UpdatePricingDialog({
 	// Reset on open/product change
 	useEffect(() => {
 		if (open && product) {
-			setCostInput(product.cost);
+			setCostInput(product.cost ?? "");
 			setPriceInput(product.price);
 			setJustification("");
 			setNegativeMarginAck(false);
@@ -83,7 +74,7 @@ export function UpdatePricingDialog({
 
 	if (!product) return null;
 
-	const prevCost = Number(product.cost);
+	const prevCost = Number(product.cost ?? 0);
 	const prevPrice = Number(product.price);
 	const newCost = Number(costInput);
 	const newPrice = Number(priceInput);
@@ -95,10 +86,7 @@ export function UpdatePricingDialog({
 			: null;
 
 	const negativeMarginWarning =
-		!Number.isNaN(newCost) &&
-		!Number.isNaN(newPrice) &&
-		newCost > 0 &&
-		newPrice <= newCost;
+		!Number.isNaN(newCost) && !Number.isNaN(newPrice) && newPrice < newCost;
 
 	const variationPercent =
 		prevPrice > 0 && !Number.isNaN(newPrice)
@@ -113,8 +101,10 @@ export function UpdatePricingDialog({
 	const inputsValid =
 		!Number.isNaN(newCost) &&
 		!Number.isNaN(newPrice) &&
-		newCost > 0 &&
-		newPrice > 0;
+		costInput !== "" &&
+		priceInput !== "" &&
+		newCost >= 0 &&
+		newPrice >= 0;
 
 	const canSubmit = inputsValid && !hasUnsatisfiedWarnings;
 
@@ -136,7 +126,7 @@ export function UpdatePricingDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-w-md">
 				<DialogHeader>
-					<DialogTitle>Actualizar precios</DialogTitle>
+					<DialogTitle>Cambiar precio</DialogTitle>
 				</DialogHeader>
 
 				<div className="space-y-4">
@@ -147,13 +137,13 @@ export function UpdatePricingDialog({
 							<span className="font-medium">{product.name}</span>
 						</p>
 						<p>
-							<span className="text-muted-foreground">Código: </span>
-							<span className="font-mono">{product.code}</span>
+							<span className="text-muted-foreground">Código de barras: </span>
+							<span className="font-mono">{product.barcode}</span>
 						</p>
-						<div className="flex gap-4 pt-1">
+						<div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
 							<p>
 								<span className="text-muted-foreground">Costo actual: </span>
-								<span>{formatMoney(product.cost)}</span>
+								<span>{formatMoney(product.cost ?? 0)}</span>
 							</p>
 							<p>
 								<span className="text-muted-foreground">Precio actual: </span>
@@ -173,7 +163,7 @@ export function UpdatePricingDialog({
 							id="pricing-cost"
 							type="number"
 							step="0.01"
-							min="0.01"
+							min="0"
 							placeholder="0.00"
 							value={costInput}
 							onChange={(e) => {
@@ -191,7 +181,7 @@ export function UpdatePricingDialog({
 							id="pricing-price"
 							type="number"
 							step="0.01"
-							min="0.01"
+							min="0"
 							placeholder="0.00"
 							value={priceInput}
 							onChange={(e) => {
@@ -218,8 +208,8 @@ export function UpdatePricingDialog({
 								<span className="font-medium">Margen negativo</span>
 							</div>
 							<p className="text-muted-foreground">
-								El precio de venta es menor o igual al costo. ¿Deseas continuar
-								de todas formas?
+								El precio de venta es menor que el costo. ¿Deseas continuar de
+								todas formas?
 							</p>
 							<label className="flex items-center gap-2 cursor-pointer">
 								<input

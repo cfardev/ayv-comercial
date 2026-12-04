@@ -29,32 +29,25 @@ export function buildCreateProductPayload(
 	values: ProductFormValues,
 ): CreateProductPayload {
 	return {
-		code: values.code,
+		barcode: values.barcode,
 		name: values.name,
-		description: values.description,
+		features: values.features,
 		cost: values.cost,
 		price: values.price,
-		supplierId: values.supplierId,
+		warrantyMonths: values.warrantyMonths,
 		images: mapImages(values),
-		unitOfMeasure: values.unitOfMeasure || undefined,
-		minimumStock: values.minimumStock,
 		...mapBrand(values),
 	};
 }
 
+/** Same as create without cost and price: the API rejects them on edit. */
 export function buildUpdateProductPayload(
 	values: ProductFormValues,
 ): UpdateProductPayload {
-	return {
-		code: values.code,
-		name: values.name,
-		description: values.description,
-		cost: values.cost,
-		price: values.price,
-		supplierId: values.supplierId,
-		images: mapImages(values),
-		unitOfMeasure: values.unitOfMeasure || undefined,
-		minimumStock: values.minimumStock,
-		...mapBrand(values),
-	};
+	const {
+		cost: _cost,
+		price: _price,
+		...payload
+	} = buildCreateProductPayload(values);
+	return payload;
 }

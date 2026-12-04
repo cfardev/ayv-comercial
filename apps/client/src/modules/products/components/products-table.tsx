@@ -16,6 +16,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import type { Product } from "../types/api.js";
+import { formatMoney } from "../utils/format-money.js";
 
 interface ProductsTableProps {
 	products: Product[];
@@ -31,30 +32,42 @@ interface ProductsTableProps {
 	isLoading?: boolean;
 }
 
-function TableHeadRow({ showCost }: { showCost: boolean }) {
+/** Columns hidden below `md` so the table stays usable at 375 px (RNF-2). */
+const DESKTOP_ONLY = "hidden md:table-cell";
+
+function TableHeadRow({
+	warehouseNames,
+	showCost,
+}: {
+	warehouseNames: string[];
+	showCost: boolean;
+}) {
 	return (
 		<TableRow>
-			<TableHead className="w-[72px]">Imagen</TableHead>
-			<TableHead>Código</TableHead>
-			<TableHead>Nombre</TableHead>
-			<TableHead>Marca</TableHead>
-			{showCost && <TableHead className="text-right">Costo</TableHead>}
+			<TableHead className={`w-[72px] ${DESKTOP_ONLY}`}>Imagen</TableHead>
+			<TableHead>Producto</TableHead>
+			<TableHead className={DESKTOP_ONLY}>Marca</TableHead>
+			{warehouseNames.map((name) => (
+				<TableHead key={name} className={`text-right ${DESKTOP_ONLY}`}>
+					{name}
+				</TableHead>
+			))}
+			<TableHead className="text-right">
+				Total
+				{warehouseNames.length > 0 ? (
+					<span className="block text-xs font-normal md:hidden">
+						{warehouseNames.join(" / ")}
+					</span>
+				) : null}
+			</TableHead>
 			<TableHead className="text-right">Precio</TableHead>
-			<TableHead className="text-right">Stock</TableHead>
-			<TableHead className="w-[90px]">Estado</TableHead>
-			<TableHead className="w-[140px]">Acciones</TableHead>
+			{showCost && (
+				<TableHead className={`text-right ${DESKTOP_ONLY}`}>Costo</TableHead>
+			)}
+			<TableHead className={`w-[90px] ${DESKTOP_ONLY}`}>Estado</TableHead>
+			<TableHead>Acciones</TableHead>
 		</TableRow>
 	);
-}
-
-function formatMoney(value: string): string {
-	const n = Number(value);
-	if (Number.isNaN(n)) return value;
-	return new Intl.NumberFormat("es-AR", {
-		style: "currency",
-		currency: "ARS",
-		maximumFractionDigits: 2,
-	}).format(n);
 }
 
 export function ProductsTable({
@@ -67,28 +80,30 @@ export function ProductsTable({
 	canDeactivate,
 	canReactivate,
 	canUpdatePricing = false,
-	canViewCost = true,
+	canViewCost = false,
 	isLoading,
 }: ProductsTableProps) {
-	const colCount = canViewCost ? 9 : 8;
+	// Every product carries one stock entry per warehouse, in the same order.
+	const warehouseNames = products[0]?.stocks.map((s) => s.warehouseName) ?? [];
+	const colCount = 7 + warehouseNames.length + (canViewCost ? 1 : 0);
+	const header = (
+		<TableHeader>
+			<TableHeadRow warehouseNames={warehouseNames} showCost={canViewCost} />
+		</TableHeader>
+	);
 
 	if (isLoading) {
 		return (
 			<div className="overflow-x-auto rounded-md border">
 				<Table>
-					<TableHeader>
-						<TableHeadRow showCost={canViewCost} />
-					</TableHeader>
+					{header}
 					<TableBody>
 						{Array.from({ length: 5 }).map((_, i) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows
 							<TableRow key={i}>
-								{Array.from({ length: colCount }).map((__, j) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: skeleton cells
-									<TableCell key={j}>
-										<Skeleton className="h-4 w-full" />
-									</TableCell>
-								))}
+								<TableCell colSpan={colCount}>
+									<Skeleton className="h-4 w-full" />
+								</TableCell>
 							</TableRow>
 						))}
 					</TableBody>
@@ -101,9 +116,7 @@ export function ProductsTable({
 		return (
 			<div className="overflow-x-auto rounded-md border">
 				<Table>
-					<TableHeader>
-						<TableHeadRow showCost={canViewCost} />
-					</TableHeader>
+					{header}
 					<TableBody>
 						<TableRow>
 							<TableCell
@@ -122,17 +135,13 @@ export function ProductsTable({
 	return (
 		<div className="overflow-x-auto rounded-md border">
 			<Table>
-				<TableHeader>
-					<TableHeadRow showCost={canViewCost} />
-				</TableHeader>
+				{header}
 				<TableBody>
 					{products.map((product) => {
 						const thumb = product.images[0]?.url;
-						const isLowStock =
-							product.stockCurrent <= product.minimumStock && product.status;
 						return (
 							<TableRow key={product.id}>
-								<TableCell>
+								<TableCell className={DESKTOP_ONLY}>
 									{thumb ? (
 										<img
 											src={thumb}
@@ -143,29 +152,49 @@ export function ProductsTable({
 										<div className="size-12 rounded-md bg-muted" />
 									)}
 								</TableCell>
-								<TableCell className="font-mono text-sm">
-									{product.code}
+								<TableCell className="max-w-[150px] md:max-w-[220px]">
+									<p className="truncate font-medium">{product.name}</p>
+									<p className="font-mono text-xs text-muted-foreground">
+										{product.barcode}
+									</p>
+									{!product.status ? (
+										<Badge variant="secondary" className="mt-1 md:hidden">
+											Inactivo
+										</Badge>
+									) : null}
 								</TableCell>
-								<TableCell className="font-medium">{product.name}</TableCell>
-								<TableCell className="max-w-[160px] truncate text-muted-foreground">
-									{product.brandName ?? "—"}
+								<TableCell
+									className={`max-w-[160px] truncate text-muted-foreground ${DESKTOP_ONLY}`}
+								>
+									{product.brandName}
 								</TableCell>
-								{canViewCost && (
-									<TableCell className="text-right tabular-nums">
-										{formatMoney(product.cost)}
+								{product.stocks.map((stock) => (
+									<TableCell
+										key={stock.warehouseId}
+										className={`text-right tabular-nums ${DESKTOP_ONLY}`}
+									>
+										{stock.quantity}
 									</TableCell>
-								)}
+								))}
+								<TableCell className="text-right tabular-nums">
+									{product.stockTotal}
+									<span className="block text-xs whitespace-nowrap text-muted-foreground md:hidden">
+										{product.stocks.map((s) => s.quantity).join(" / ")}
+									</span>
+								</TableCell>
 								<TableCell className="text-right tabular-nums">
 									{formatMoney(product.price)}
 								</TableCell>
-								<TableCell className="text-right tabular-nums">
-									{isLowStock ? (
-										<Badge variant="destructive">{product.stockCurrent}</Badge>
-									) : (
-										<span>{product.stockCurrent}</span>
-									)}
-								</TableCell>
-								<TableCell>
+								{canViewCost && (
+									<TableCell
+										className={`text-right tabular-nums ${DESKTOP_ONLY}`}
+									>
+										{product.cost !== undefined
+											? formatMoney(product.cost)
+											: "—"}
+									</TableCell>
+								)}
+								<TableCell className={DESKTOP_ONLY}>
 									{product.status ? (
 										<Badge variant="default">Activo</Badge>
 									) : (
@@ -173,7 +202,7 @@ export function ProductsTable({
 									)}
 								</TableCell>
 								<TableCell>
-									<div className="flex flex-wrap gap-1">
+									<div className="flex gap-1">
 										{canEdit ? (
 											<Button
 												type="button"
@@ -182,6 +211,7 @@ export function ProductsTable({
 												className="cursor-pointer"
 												onClick={() => onEdit(product)}
 												aria-label="Editar"
+												title="Editar"
 											>
 												<IconEdit className="size-4" />
 											</Button>
@@ -193,8 +223,8 @@ export function ProductsTable({
 												size="icon"
 												className="cursor-pointer"
 												onClick={() => onUpdatePricing?.(product)}
-												aria-label="Actualizar precios"
-												title="Actualizar precios"
+												aria-label="Cambiar precio"
+												title="Cambiar precio"
 											>
 												<IconCurrencyDollar className="size-4" />
 											</Button>
@@ -207,6 +237,7 @@ export function ProductsTable({
 												className="cursor-pointer text-destructive"
 												onClick={() => onDeactivate(product)}
 												aria-label="Desactivar"
+												title="Desactivar"
 											>
 												<IconTrash className="size-4" />
 											</Button>
@@ -219,6 +250,7 @@ export function ProductsTable({
 												className="cursor-pointer"
 												onClick={() => onReactivate(product)}
 												aria-label="Reactivar"
+												title="Reactivar"
 											>
 												<IconRefresh className="size-4" />
 											</Button>

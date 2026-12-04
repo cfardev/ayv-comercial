@@ -34,7 +34,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-005](tickets/T-005-users-management.md) | Gestión de usuarios | 1 | T-004 | sí | todo |
 | [T-006](tickets/T-006-customers.md) | Gestión de clientes | 1 | T-003 | sí | done |
 | [T-007](tickets/T-007-suppliers.md) | Gestión de proveedores | 1 | T-003 | sí | done |
-| [T-008](tickets/T-008-products.md) | Gestión de productos | 1 | T-003 | sí | in-progress |
+| [T-008](tickets/T-008-products.md) | Gestión de productos | 1 | T-003 | sí | done |
 | [T-009](tickets/T-009-stock-query.md) | Consulta de existencias | 1 | T-008 | sí | todo |
 | [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | todo |
 | [T-011](tickets/T-011-sales-api.md) | API de ventas | 2 | T-006, T-009, T-010 | sí | todo |

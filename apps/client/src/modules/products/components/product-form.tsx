@@ -8,15 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useSuppliers } from "@/modules/suppliers/hooks/use-suppliers.js";
 import type { Product } from "../types/api.js";
 import { type ProductFormValues, productFormSchema } from "../types/schema.js";
+import { formatMoney } from "../utils/format-money.js";
 import { BrandCombobox } from "./brand-combobox.js";
 import {
 	ProductImageDropzone,
 	type ProductImageValue,
 } from "./product-image-dropzone.js";
-import { SupplierCombobox } from "./supplier-combobox.js";
 
 function PageFormFooter(props: ComponentPropsWithoutRef<"div">) {
 	return (
@@ -48,17 +47,6 @@ export function ProductForm({
 	layout,
 	idPrefix = "product-form",
 }: ProductFormProps) {
-	const { data: suppliersData } = useSuppliers({
-		status: "true",
-		limit: 100,
-		page: 1,
-	});
-
-	const suppliers = useMemo(
-		() => suppliersData?.data ?? [],
-		[suppliersData?.data],
-	);
-
 	const defaultValues = useMemo<ProductFormValues>(() => {
 		if (product) {
 			const imgs: ProductImageValue[] = [...product.images]
@@ -70,34 +58,31 @@ export function ProductForm({
 				}));
 
 			return {
-				code: product.code,
+				barcode: product.barcode,
 				name: product.name,
-				description: product.description ?? "",
-				cost: Number(product.cost),
+				features: product.features ?? "",
+				// Not editable here; kept only so the shared schema validates.
+				cost: Number(product.cost ?? 0),
 				price: Number(product.price),
-				supplierId: product.supplierId,
-				brandMode: product.brandId ? "existing" : "new",
-				brandId: product.brandId ?? "",
+				warrantyMonths: product.warrantyMonths,
+				brandMode: "existing",
+				brandId: product.brandId,
 				newBrandName: "",
 				images: imgs,
-				unitOfMeasure: product.unitOfMeasure ?? "",
-				minimumStock: product.minimumStock,
 			};
 		}
 
 		return {
-			code: "",
+			barcode: "",
 			name: "",
-			description: "",
-			cost: 0.01,
-			price: 0.02,
-			supplierId: "",
+			features: "",
+			cost: 0,
+			price: 0,
+			warrantyMonths: 0,
 			brandMode: "existing",
 			brandId: "",
 			newBrandName: "",
 			images: [],
-			unitOfMeasure: "",
-			minimumStock: 0,
 		};
 	}, [product]);
 
@@ -143,25 +128,20 @@ export function ProductForm({
 
 	const costNum = Number(watchedCost) || 0;
 	const priceNum = Number(watchedPrice) || 0;
-	const hasNegativeMargin = costNum > 0 && priceNum > 0 && priceNum <= costNum;
-	const marginPct =
-		costNum > 0 && priceNum > 0
-			? (((priceNum - costNum) / costNum) * 100).toFixed(1)
-			: null;
+	const isEditing = Boolean(product);
+	const hasNegativeMargin = !isEditing && priceNum < costNum;
 
 	const brandFallbackLabel =
 		product?.brandId && product.brandId === watchedBrandId
 			? (product.brandName ?? "")
 			: undefined;
 
-	const codeId = `${idPrefix}-code`;
+	const barcodeId = `${idPrefix}-barcode`;
 	const nameId = `${idPrefix}-name`;
-	const descId = `${idPrefix}-desc`;
+	const featuresId = `${idPrefix}-features`;
 	const costId = `${idPrefix}-cost`;
 	const priceId = `${idPrefix}-price`;
-	const unitOfMeasureId = `${idPrefix}-unit-of-measure`;
-	const minimumStockId = `${idPrefix}-minimum-stock`;
-	const supplierFieldId = `${idPrefix}-supplier`;
+	const warrantyId = `${idPrefix}-warranty-months`;
 	const newBrandId = `${idPrefix}-new-brand-name`;
 
 	return (
@@ -188,19 +168,19 @@ export function ProductForm({
 				)}
 			</div>
 
-			<div className="grid grid-cols-2 gap-3">
+			<div className="grid gap-3 sm:grid-cols-2">
 				<div className="space-y-2">
-					<Label htmlFor={codeId}>
-						Código <span className="text-destructive">*</span>
+					<Label htmlFor={barcodeId}>
+						Código de barras <span className="text-destructive">*</span>
 					</Label>
 					<Input
-						id={codeId}
-						placeholder="Ej: HELA-200"
-						{...form.register("code")}
+						id={barcodeId}
+						placeholder="Ej: 7501234567890"
+						{...form.register("barcode")}
 					/>
-					{form.formState.errors.code && (
+					{form.formState.errors.barcode && (
 						<p className="text-sm text-destructive">
-							{form.formState.errors.code.message}
+							{form.formState.errors.barcode.message}
 						</p>
 					)}
 				</div>
@@ -222,12 +202,31 @@ export function ProductForm({
 			</div>
 
 			<div className="space-y-2">
-				<Label htmlFor={descId}>Descripción</Label>
+				<Label htmlFor={featuresId}>Características</Label>
 				<Textarea
-					id={descId}
+					id={featuresId}
 					placeholder="Opcional"
-					{...form.register("description")}
+					{...form.register("features")}
 				/>
+			</div>
+
+			<div className="space-y-2 sm:max-w-[200px]">
+				<Label htmlFor={warrantyId}>
+					Garantía (meses) <span className="text-destructive">*</span>
+				</Label>
+				<Input
+					id={warrantyId}
+					type="number"
+					step="1"
+					min={0}
+					max={120}
+					{...form.register("warrantyMonths")}
+				/>
+				{form.formState.errors.warrantyMonths && (
+					<p className="text-sm text-destructive">
+						{form.formState.errors.warrantyMonths.message}
+					</p>
+				)}
 			</div>
 
 			<div className="space-y-3 rounded-lg border border-border/50 bg-muted/30 p-3">
@@ -316,112 +315,79 @@ export function ProductForm({
 				)}
 			</div>
 
-			<div className="grid grid-cols-2 gap-3">
-				<div className="space-y-2">
-					<Label htmlFor={costId}>
-						Costo <span className="text-destructive">*</span>
-					</Label>
-					<Input
-						id={costId}
-						type="number"
-						step="0.01"
-						min={0.01}
-						{...form.register("cost")}
-					/>
-					{form.formState.errors.cost && (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.cost.message}
-						</p>
-					)}
+			{product ? (
+				<div className="rounded-lg border border-border/50 bg-muted/30 p-3 text-sm">
+					<p>
+						<span className="text-muted-foreground">Precio: </span>
+						<span className="font-medium tabular-nums">
+							{formatMoney(product.price)}
+						</span>
+						{product.cost !== undefined ? (
+							<>
+								<span className="text-muted-foreground"> · Costo: </span>
+								<span className="font-medium tabular-nums">
+									{formatMoney(product.cost)}
+								</span>
+							</>
+						) : null}
+						<span className="text-muted-foreground">
+							{" "}
+							· Umbral de stock bajo:{" "}
+						</span>
+						<span className="font-medium tabular-nums">
+							{product.lowStockThreshold}
+						</span>
+					</p>
+					<p className="text-muted-foreground">
+						El precio y el costo solo los cambia un administrador con «Cambiar
+						precio».
+					</p>
 				</div>
-				<div className="space-y-2">
-					<Label htmlFor={priceId}>
-						Precio venta <span className="text-destructive">*</span>
-					</Label>
-					<Input
-						id={priceId}
-						type="number"
-						step="0.01"
-						min={0.01}
-						{...form.register("price")}
-					/>
-					{form.formState.errors.price && (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.price.message}
-						</p>
-					)}
-				</div>
-			</div>
-
-			{hasNegativeMargin && (
-				<div className="rounded-md border border-amber-500/50 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-					El precio de venta es menor o igual al costo. Margen:{" "}
-					<span className="font-medium">{marginPct}%</span>
+			) : (
+				<div className="grid gap-3 sm:grid-cols-2">
+					<div className="space-y-2">
+						<Label htmlFor={costId}>
+							Costo <span className="text-destructive">*</span>
+						</Label>
+						<Input
+							id={costId}
+							type="number"
+							step="0.01"
+							min={0}
+							{...form.register("cost")}
+						/>
+						{form.formState.errors.cost && (
+							<p className="text-sm text-destructive">
+								{form.formState.errors.cost.message}
+							</p>
+						)}
+					</div>
+					<div className="space-y-2">
+						<Label htmlFor={priceId}>
+							Precio de venta <span className="text-destructive">*</span>
+						</Label>
+						<Input
+							id={priceId}
+							type="number"
+							step="0.01"
+							min={0}
+							{...form.register("price")}
+						/>
+						{form.formState.errors.price && (
+							<p className="text-sm text-destructive">
+								{form.formState.errors.price.message}
+							</p>
+						)}
+					</div>
 				</div>
 			)}
 
-			<div className="grid grid-cols-3 gap-3">
-				<div className="space-y-2">
-					<Label htmlFor={supplierFieldId}>
-						Proveedor <span className="text-destructive">*</span>
-					</Label>
-					<Controller
-						control={form.control}
-						name="supplierId"
-						render={({ field }) => (
-							<div id={supplierFieldId}>
-								<SupplierCombobox
-									value={field.value}
-									onValueChange={(id: string) => {
-										field.onChange(id);
-										form.clearErrors("supplierId");
-									}}
-									disabled={Boolean(isLoading)}
-									fallbackLabel={
-										product?.supplierId === field.value
-											? (product?.supplierName ?? "")
-											: undefined
-									}
-									suppliers={suppliers}
-								/>
-							</div>
-						)}
-					/>
-					{form.formState.errors.supplierId && (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.supplierId.message}
-						</p>
-					)}
+			{hasNegativeMargin && (
+				<div className="rounded-md border border-amber-500/50 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+					El precio de venta es menor que el costo. Puedes guardar de todas
+					formas.
 				</div>
-				<div className="space-y-2">
-					<Label htmlFor={unitOfMeasureId}>Unidad de medida</Label>
-					<Input
-						id={unitOfMeasureId}
-						placeholder="Ej: unidad, kg, lt"
-						{...form.register("unitOfMeasure")}
-					/>
-					{form.formState.errors.unitOfMeasure && (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.unitOfMeasure.message}
-						</p>
-					)}
-				</div>
-				<div className="space-y-2">
-					<Label htmlFor={minimumStockId}>Stock mínimo</Label>
-					<Input
-						id={minimumStockId}
-						type="number"
-						step="1"
-						min={0}
-						{...form.register("minimumStock")}
-					/>
-					{form.formState.errors.minimumStock && (
-						<p className="text-sm text-destructive">
-							{form.formState.errors.minimumStock.message}
-						</p>
-					)}
-				</div>
-			</div>
+			)}
 
 			{form.formState.errors.root && (
 				<p className="text-sm text-destructive">

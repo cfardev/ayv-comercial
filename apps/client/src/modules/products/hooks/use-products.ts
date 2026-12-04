@@ -5,6 +5,7 @@ import type {
 	CreateProductPayload,
 	PaginatedResponse,
 	Product,
+	ProductDeactivationInfo,
 	ProductFilters,
 	UpdatePricingPayload,
 	UpdatePricingResponse,
@@ -18,10 +19,9 @@ async function fetchProducts(
 ): Promise<PaginatedResponse<Product>> {
 	const params = new URLSearchParams();
 	if (filters.search) params.set("search", filters.search);
-	if (filters.status && filters.status !== "ALL")
-		params.set("status", filters.status);
+	// The API lists only active products when status is omitted.
+	if (filters.status) params.set("status", filters.status);
 	if (filters.brandId) params.set("brandId", filters.brandId);
-	if (filters.supplierId) params.set("supplierId", filters.supplierId);
 	if (filters.minPrice !== undefined)
 		params.set("minPrice", String(filters.minPrice));
 	if (filters.maxPrice !== undefined)
@@ -83,7 +83,7 @@ async function updateProduct(
 
 async function fetchDeactivationInfo(
 	id: string,
-): Promise<{ productName: string; salesCount: number }> {
+): Promise<ProductDeactivationInfo> {
 	const res = await authFetch(`${API_BASE}/products/${id}/deactivation-info`);
 	if (!res.ok) {
 		const err = await res.json().catch(() => ({}));
@@ -92,13 +92,10 @@ async function fetchDeactivationInfo(
 				"Error al obtener información de desactivación",
 		);
 	}
-	return res.json() as Promise<{ productName: string; salesCount: number }>;
+	return res.json() as Promise<ProductDeactivationInfo>;
 }
 
-async function deactivateProduct(id: string): Promise<{
-	product: Product;
-	salesCount: number;
-}> {
+async function deactivateProduct(id: string): Promise<Product> {
 	const res = await authFetch(`${API_BASE}/products/${id}/deactivate`, {
 		method: "POST",
 	});
@@ -108,7 +105,7 @@ async function deactivateProduct(id: string): Promise<{
 			(err as { message?: string }).message ?? "Error al desactivar producto",
 		);
 	}
-	return res.json() as Promise<{ product: Product; salesCount: number }>;
+	return res.json() as Promise<Product>;
 }
 
 async function reactivateProduct(id: string): Promise<Product> {
@@ -189,6 +186,8 @@ export function useProductDeactivationInfo(id: string | null) {
 		queryKey: ["product-deactivation-info", id],
 		queryFn: () => fetchDeactivationInfo(id as string),
 		enabled: Boolean(id),
+		// Stock and pending sales change often: never warn from a cached answer.
+		gcTime: 0,
 	});
 }
 

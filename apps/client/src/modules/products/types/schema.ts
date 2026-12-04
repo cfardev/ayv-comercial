@@ -6,30 +6,35 @@ const productImageSchema = z.object({
 	sortOrder: z.number().int().min(0).default(0),
 });
 
+/**
+ * Cost and price are validated on create only; when editing they stay at the
+ * loaded values and the update payload leaves them out. A price below cost is
+ * a warning in the form, not an error.
+ */
 export const productFormSchema = z
 	.object({
-		code: z
+		barcode: z
 			.string()
-			.min(1, "El código es obligatorio")
+			.trim()
+			.min(1, "El código de barras es obligatorio")
 			.max(50, "Máximo 50 caracteres"),
 		name: z
 			.string()
+			.trim()
 			.min(1, "El nombre es obligatorio")
 			.max(200, "Máximo 200 caracteres"),
-		description: z.string().max(2000, "Máximo 2000 caracteres").optional(),
-		cost: z.coerce.number().min(0.01, "El costo debe ser mayor a 0"),
-		price: z.coerce.number().min(0.01, "El precio debe ser mayor a 0"),
-		supplierId: z.string().min(1, "Elige un proveedor"),
+		features: z.string().max(2000, "Máximo 2000 caracteres").optional(),
+		cost: z.coerce.number().min(0, "El costo no puede ser negativo"),
+		price: z.coerce.number().min(0, "El precio no puede ser negativo"),
+		warrantyMonths: z.coerce
+			.number()
+			.int("Usa meses enteros")
+			.min(0, "No puede ser negativa")
+			.max(120, "Máximo 120 meses"),
 		brandMode: z.enum(["existing", "new"]),
 		brandId: z.string(),
 		newBrandName: z.string(),
 		images: z.array(productImageSchema).min(1, "Agrega al menos una imagen"),
-		unitOfMeasure: z.string().max(20, "Máximo 20 caracteres").optional(),
-		minimumStock: z.coerce
-			.number()
-			.int()
-			.min(0, "No puede ser negativo")
-			.default(0),
 	})
 	.superRefine((data, ctx) => {
 		if (data.brandMode === "existing") {
@@ -56,10 +61,6 @@ export const productFormSchema = z
 				});
 			}
 		}
-	})
-	.refine((data) => data.price > data.cost, {
-		message: "El precio de venta debe ser mayor que el costo",
-		path: ["price"],
 	});
 
 export type ProductFormValues = z.infer<typeof productFormSchema>;

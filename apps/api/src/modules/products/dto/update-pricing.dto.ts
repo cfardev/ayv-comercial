@@ -2,19 +2,22 @@ import {
 	IsBoolean,
 	IsNumber,
 	IsOptional,
-	IsPositive,
 	IsString,
 	MaxLength,
+	Min,
 } from "class-validator";
 
+/** Price and/or cost; an omitted field keeps its current value. */
 export class UpdatePricingDto {
-	@IsNumber()
-	@IsPositive()
-	cost!: number;
+	@IsOptional()
+	@IsNumber({}, { message: "El costo debe ser un número." })
+	@Min(0, { message: "El costo no puede ser negativo." })
+	cost?: number;
 
-	@IsNumber()
-	@IsPositive()
-	salePrice!: number;
+	@IsOptional()
+	@IsNumber({}, { message: "El precio debe ser un número." })
+	@Min(0, { message: "El precio no puede ser negativo." })
+	salePrice?: number;
 
 	@IsOptional()
 	@IsString()
@@ -22,7 +25,7 @@ export class UpdatePricingDto {
 	justification?: string;
 
 	/**
-	 * Required when salePrice <= cost (negative margin warning override).
+	 * Required when salePrice < cost (negative margin warning override).
 	 */
 	@IsOptional()
 	@IsBoolean()

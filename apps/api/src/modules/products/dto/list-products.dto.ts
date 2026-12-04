@@ -1,13 +1,15 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsIn, IsOptional, IsString } from "class-validator";
 
 export class ListProductsDto {
+	/** Matches name, brand name or barcode. */
 	@IsOptional()
 	@IsString()
 	search?: string;
 
+	/** Omitted → active products only. */
 	@IsOptional()
-	@IsString()
-	status?: string;
+	@IsIn(["true", "false", "ALL"])
+	status?: "true" | "false" | "ALL";
 
 	@IsOptional()
 	@IsString()

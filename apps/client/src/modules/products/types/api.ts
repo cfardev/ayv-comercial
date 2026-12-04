@@ -6,31 +6,43 @@ export interface ProductImage {
 	createdAt: string;
 }
 
+export interface ProductStock {
+	warehouseId: string;
+	warehouseName: string;
+	quantity: number;
+}
+
 export interface Product {
 	id: string;
-	code: string;
+	barcode: string;
 	name: string;
-	description: string | null;
-	cost: string;
+	features: string | null;
+	/** Only present for users with `products:view-cost`. */
+	cost?: string;
 	price: string;
 	status: boolean;
-	brandId?: string | null;
-	brandName?: string | null;
-	supplierId: string;
-	supplierName: string;
-	unitOfMeasure: string | null;
-	minimumStock: number;
-	stockCurrent: number;
+	brandId: string;
+	brandName: string;
+	warrantyMonths: number;
+	lowStockThreshold: number;
+	/** One entry per warehouse, ordered by warehouse name. */
+	stocks: ProductStock[];
+	stockTotal: number;
 	images: ProductImage[];
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface ProductDeactivationInfo {
+	productName: string;
+	stockTotal: number;
+	pendingSalesCount: number;
 }
 
 export interface ProductFilters {
 	search?: string;
 	status?: "true" | "false" | "ALL";
 	brandId?: string;
-	supplierId?: string;
 	minPrice?: number;
 	maxPrice?: number;
 	page?: number;
@@ -52,38 +64,26 @@ export interface ProductImagePayload {
 }
 
 export interface CreateProductPayload {
-	code: string;
+	barcode: string;
 	name: string;
-	description?: string;
+	features?: string;
 	cost: number;
 	price: number;
+	warrantyMonths: number;
 	images: ProductImagePayload[];
 	brandMode: "existing" | "new";
 	brandId?: string;
 	newBrandName?: string;
-	supplierId: string;
-	unitOfMeasure?: string;
-	minimumStock?: number;
 }
 
-export interface UpdateProductPayload {
-	code?: string;
-	name?: string;
-	description?: string;
-	cost?: number;
-	price?: number;
-	images?: ProductImagePayload[];
-	brandMode?: "existing" | "new";
-	brandId?: string;
-	newBrandName?: string;
-	supplierId?: string;
-	unitOfMeasure?: string;
-	minimumStock?: number;
-}
+/** Cost and price change only through the pricing endpoint. */
+export type UpdateProductPayload = Partial<
+	Omit<CreateProductPayload, "cost" | "price">
+>;
 
 export interface UpdatePricingPayload {
-	cost: number;
-	salePrice: number;
+	cost?: number;
+	salePrice?: number;
 	justification?: string;
 	forceNegativeMargin?: boolean;
 	forceLargeVariation?: boolean;

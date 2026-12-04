@@ -3,9 +3,9 @@ import {
 	IsIn,
 	IsInt,
 	IsNotEmpty,
-	IsNumber,
 	IsOptional,
 	IsString,
+	Max,
 	MaxLength,
 	Min,
 	ValidateIf,
@@ -13,6 +13,7 @@ import {
 } from "class-validator";
 import { ProductImageInputDto } from "./product-image-input.dto.js";
 
+/** Cost and price are not editable here: they change through `PATCH /products/:id/pricing`. */
 export class UpdateProductDto {
 	@IsOptional()
 	@IsString()
@@ -31,15 +32,10 @@ export class UpdateProductDto {
 
 	@IsOptional()
 	@Type(() => Number)
-	@IsNumber()
-	@Min(0.01)
-	cost?: number;
-
-	@IsOptional()
-	@Type(() => Number)
-	@IsNumber()
-	@Min(0.01)
-	price?: number;
+	@IsInt({ message: "La garantía debe ser un número entero de meses." })
+	@Min(0, { message: "La garantía no puede ser negativa." })
+	@Max(120, { message: "La garantía no puede superar 120 meses." })
+	warrantyMonths?: number;
 
 	@IsOptional()
 	@ValidateNested({ each: true })
@@ -60,10 +56,4 @@ export class UpdateProductDto {
 	@IsNotEmpty()
 	@MaxLength(120)
 	newBrandName?: string;
-
-	@IsOptional()
-	@Type(() => Number)
-	@IsInt()
-	@Min(0)
-	lowStockThreshold?: number;
 }

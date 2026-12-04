@@ -50,7 +50,7 @@ export function ProductCombobox({
 	const selectedLabel = useMemo(() => {
 		const hit = options.find((item: Product) => item.id === value);
 		return hit
-			? `${hit.name} (${hit.code})`
+			? `${hit.name} (${hit.barcode})`
 			: value
 				? (fallbackLabel ?? "")
 				: "";
@@ -93,7 +93,7 @@ export function ProductCombobox({
 							{options.map((item: Product) => (
 								<CommandItem
 									key={item.id}
-									value={`${item.id}-${item.name}-${item.code}`}
+									value={`${item.id}-${item.name}-${item.barcode}`}
 									disabled={Boolean(disabled)}
 									className={cn(
 										"cursor-pointer data-[checked=true]:bg-muted",
@@ -108,7 +108,7 @@ export function ProductCombobox({
 									<span className="truncate">
 										{item.name}{" "}
 										<span className="text-muted-foreground text-xs font-mono">
-											({item.code})
+											({item.barcode})
 										</span>
 									</span>
 								</CommandItem>
