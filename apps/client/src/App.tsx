@@ -18,6 +18,7 @@ import { ProductosPage } from "@/pages/productos-page.js";
 import { ProveedorCreatePage } from "@/pages/proveedor-create-page.js";
 import { ProveedorEditPage } from "@/pages/proveedor-edit-page.js";
 import { ProveedoresPage } from "@/pages/proveedores-page.js";
+import { ReportsPage } from "@/pages/reports-page.js";
 import { SalesAuthorizationsPage } from "@/pages/sales-authorizations-page.js";
 import { SalesCreatePage } from "@/pages/sales-create-page.js";
 import { SalesDetailPage } from "@/pages/sales-detail-page.js";
@@ -60,6 +61,7 @@ function DashboardRoutes() {
 					element={<SalesAuthorizationsPage />}
 				/>
 				<Route path="alertas" element={<AlertsPage />} />
+				<Route path="reportes" element={<ReportsPage />} />
 				<Route path="ventas" element={<SalesPage />} />
 				<Route path="ventas/nueva" element={<SalesCreatePage />} />
 				<Route path="ventas/:id" element={<SalesDetailPage />} />
