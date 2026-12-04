@@ -64,6 +64,7 @@ Decisiones tomadas con el equipo (03/12/2026) sobre lo que la monografía deja a
 | D-16 | Zona horaria de los filtros de fecha | Las fechas «desde/hasta» (`YYYY-MM-DD`) se interpretan en **hora de Nicaragua (UTC−06:00)**: un día va de 00:00 a 23:59:59.999 hora local. Aplica a ventas, entradas, movimientos, facturas y reportes, con un único helper compartido en la API. |
 | D-17 | ROI filtrado por producto | Con `productId`, el reporte de ROI toma **solo las líneas de ese producto** en cada entrada (invertido y recuperado de ese producto), no la entrada completa. |
 | D-18 | Dirección de envío en la venta | Casilla **«Venta con envío»**, apagada por defecto; al marcarla aparece la dirección precargada con la del cliente (BR-SAL-09). Sin envío, `shippingAddress` queda `null`. |
+| D-19 | Datos de la empresa en la factura | **Placeholder por ahora** («Managua, Nicaragua», «0000-0000») en `COMPANY_INFO` de `apps/client/src/modules/invoices/utils/invoice-format.ts`, hasta tener los datos reales. |
 
 Supuestos propios (no preguntados, de bajo riesgo; se pueden cambiar):
 
