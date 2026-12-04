@@ -5,7 +5,7 @@ Fecha: 04/12/2026. Base: `main` en `008b606` más las correcciones de este ticke
 ## Resumen
 
 - **Un defecto crítico de seguridad encontrado y corregido**: con el header `uploadthing-hook: callback`, cualquiera podía llamar a los 65 endpoints de la API **sin token** (usuarios, clientes, facturas, reportes con costos y altas). Producción lo tiene hasta que se despliegue esta corrección. Ver [defectos](#defectos-encontrados-y-corregidos).
-- 12 RF y 8 de 9 RNF con evidencia y resultado OK después de las correcciones. RNF-7 no está descrito en las specs (ver [preguntas](#preguntas-abiertas)).
+- 12 RF y 9 RNF con evidencia y resultado OK después de las correcciones.
 - Permisos: la matriz de la spec coincide con la API en las 256 combinaciones rol × endpoint; **0 fugas de costo**; todo endpoint tiene guard de permiso, salvo 3 que solo piden token por diseño.
 - Integridad (RNF-6): 4 fallos forzados a mitad de operación (venta, autorización, factura, entrada) sin estados parciales; altas simultáneas duplicadas dan 409.
 - Rendimiento (RNF-3): con 1 001 productos y ~5 000 ventas, la operación más lenta (ROI de un año) tarda 225 ms en el p95. Buscar, vender y facturar tardan menos de 15 ms en el p95, medido en local.
@@ -48,7 +48,7 @@ Fecha: 04/12/2026. Base: `main` en `008b606` más las correcciones de este ticke
 | RNF-4 Seguridad | Sin token, los 65 endpoints no públicos dan 401, también con el header de UploadThing; en producción un 500 ya no expone el error interno; las contraseñas se guardan con bcrypt (T-005) | `perms.mjs`, `integrity.mjs`, `catch-everything.filter.spec.ts`, `is-uploadthing-hook-request.spec.ts` | OK (corregido crítico) | T-022 |
 | RNF-5 Confidencialidad de costos | Se buscaron `cost`, `unitCost`, `totalCost`, `invested`, `recovered`, `margin`, `previousCost` y `newCost` en todo GET permitido a SELLER, INVENTORY y BILLING, más 13 variantes de listado y detalle: 0 apariciones. Control positivo: ADMIN sí recibe `cost` | `perms.mjs` | OK | — |
 | RNF-6 Integridad transaccional | [4 fallos forzados](#integridad-rnf-6) sin estados parciales; 30 altas duplicadas simultáneas → 3 × 201 y 27 × 409; ningún stock negativo | `integrity.mjs` | OK | — |
-| RNF-7 | No está descrito en `specs/` (la monografía no está en el repo) | — | Sin evaluar | Pregunta abierta |
+| RNF-7 | Disponibilidad: «El sistema estará disponible en horario laboral del negocio mediante conexión a internet» (monografía, Tabla 2, 7.7.2) | App desplegada en Railway (`https://ayv-comercial.up.railway.app`, servicio `app`, región us-west2) con healthcheck en cada deploy; cada push a `main` despliega solo y los deploys de T-002…T-021 terminaron en SUCCESS. La monografía no fija un porcentaje ni un horario exacto. | OK | — |
 | RNF-8 Navegadores | Recorrido completo en Chromium, Chrome 154 y Firefox 159 (38/38 en cada uno). Edge 158: login y 3 pantallas con sesión | [Chrome](qa/navegador-chrome-venta-nueva.png), [Firefox](qa/navegador-firefox-venta-nueva.png), [Edge login](qa/navegador-edge-login.png), [Edge facturación](qa/navegador-edge-facturacion.png), [Edge reportes](qa/navegador-edge-reportes.png), [Edge venta](qa/navegador-edge-venta-nueva.png) | OK | — |
 | RNF-9 Mantenibilidad y documentación | `docs/index.html` (T-020) actualizado con los cambios de este ticket (409 en carreras, 500 en producción, `/me` y el header de UploadThing); `pnpm run verify` en verde; scripts de QA que se pueden volver a correr | `docs/index.html`, `specs/qa/scripts/` | OK | — |
 
@@ -174,4 +174,4 @@ Observaciones:
 
 ## Preguntas abiertas
 
-- **RNF-7**: las specs citan RNF-1 … RNF-9, pero ninguna tabla describe RNF-7. Hace falta el texto de la monografía para evaluarlo.
+- ~~**RNF-7**~~: resuelta. El texto está en la Tabla 2 (7.7.2) de la monografía y se evaluó arriba.
