@@ -1,214 +1,138 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
-import type { StockEntity } from "./entities/stock.entity.js";
+import type { StockEntity, WarehouseEntity } from "./entities/stock.entity.js";
 import type {
 	PaginatedResult,
 	StockFilters,
 	StockStatus,
 } from "./interfaces/stock-filters.interface.js";
 
-const VALID_SORT_COLUMNS = new Set([
-	"code",
-	"name",
-	"brandName",
-	"currentStock",
-	"minStock",
-	"stockStatus",
-	"updatedAt",
-]);
+const STOCK_INCLUDE = {
+	brand: { select: { name: true } },
+	stocks: { select: { warehouseId: true, quantity: true } },
+} satisfies Prisma.ProductInclude;
 
-const VALID_SORT_DIRECTIONS = new Set(["ASC", "DESC"]);
+type StockProductRow = Prisma.ProductGetPayload<{
+	include: typeof STOCK_INCLUDE;
+}>;
 
-interface StockComputedRow {
-	product_id: string;
-	product_code: string;
-	product_name: string;
-	brand_name: string;
-	product_cost: string;
-	product_price: string;
-	minimum_stock: number;
-	updated_at: Date;
-	current_stock: number;
+/**
+ * OUT at 0; LOW when 0 < quantity ≤ threshold (threshold > 0, BR-ALR-01); otherwise AVAILABLE.
+ * `STATUS_SQL` below is the same rule for filtering; keep both in step.
+ */
+function stockStatus(quantity: number, threshold: number): StockStatus {
+	if (quantity <= 0) return "OUT";
+	if (quantity <= threshold) return "LOW";
+	return "AVAILABLE";
 }
 
-// TODO(T-009): per-warehouse quantities and derived status; this sums both warehouses.
+const STATUS_SQL = Prisma.sql`CASE
+	WHEN COALESCE(s.quantity, 0) <= 0 THEN 'OUT'
+	WHEN COALESCE(s.quantity, 0) <= p.low_stock_threshold THEN 'LOW'
+	ELSE 'AVAILABLE'
+END`;
+
 @Injectable()
 export class InventoryStockService {
 	constructor(private readonly prisma: PrismaService) {}
 
-	private computeStockStatus(
-		currentStock: number,
-		minStock: number,
-	): StockStatus {
-		if (currentStock === 0) return "OUT_OF_STOCK";
-		if (currentStock < minStock) return "LOW";
-		return "NORMAL";
+	listWarehouses(): Promise<WarehouseEntity[]> {
+		return this.prisma.warehouse.findMany({
+			select: { id: true, name: true, location: true },
+			orderBy: { name: "asc" },
+		});
 	}
 
-	private toStockEntity(row: StockComputedRow): StockEntity {
-		const currentStock = row.current_stock;
+	private present(
+		row: StockProductRow,
+		warehouses: WarehouseEntity[],
+	): StockEntity {
+		const quantityByWarehouse = new Map(
+			row.stocks.map((s) => [s.warehouseId, s.quantity]),
+		);
+		const stocks = warehouses.map((w) => {
+			const quantity = quantityByWarehouse.get(w.id) ?? 0;
+			return {
+				warehouseId: w.id,
+				warehouseName: w.name,
+				quantity,
+				status: stockStatus(quantity, row.lowStockThreshold),
+			};
+		});
 		return {
-			id: row.product_id,
-			code: row.product_code,
-			name: row.product_name,
-			brandName: row.brand_name,
-			currentStock,
-			minStock: row.minimum_stock,
-			stockStatus: this.computeStockStatus(currentStock, row.minimum_stock),
-			cost: row.product_cost,
-			price: row.product_price,
-			updatedAt: row.updated_at,
+			id: row.id,
+			barcode: row.barcode,
+			name: row.name,
+			brandName: row.brand.name,
+			price: row.price.toFixed(2),
+			warrantyMonths: row.warrantyMonths,
+			stocks,
+			stockTotal: stocks.reduce((sum, s) => sum + s.quantity, 0),
 		};
 	}
 
-	/**
-	 * Build the WHERE clause fragment for raw SQL stock queries.
-	 * Returns { whereClause, params } where params is an array of values
-	 * to be substituted for $1, $2, ... placeholders.
-	 */
-	private buildRawWhere(filters: StockFilters): {
-		whereClause: string;
-		params: unknown[];
-	} {
-		const clauses: string[] = [];
-		const params: unknown[] = [];
-		let idx = 1;
+	/** WHERE for active products matching the filters; aliases `p` (products) and `b` (brands). */
+	private buildWhere(filters: StockFilters): Prisma.Sql {
+		const conditions = [Prisma.sql`p.status = true`];
 
 		if (filters.search) {
-			clauses.push(`(p.barcode ILIKE $${idx} OR p.name ILIKE $${idx})`);
-			params.push(`%${filters.search}%`);
-			idx++;
-		}
-
-		if (filters.isActive === "true") {
-			clauses.push(`p.status = true`);
-		} else if (filters.isActive === "false") {
-			clauses.push(`p.status = false`);
-		}
-
-		if (filters.brandId) {
-			clauses.push(`p.brand_id = $${idx}`);
-			params.push(filters.brandId);
-			idx++;
+			const pattern = `%${filters.search}%`;
+			conditions.push(
+				Prisma.sql`(p.name ILIKE ${pattern} OR p.barcode ILIKE ${pattern} OR b.name ILIKE ${pattern})`,
+			);
 		}
 
 		if (filters.stockStatus) {
-			const stockCase =
-				"CASE WHEN COALESCE(s.current_stock, 0) = 0 THEN 'OUT_OF_STOCK' " +
-				"WHEN COALESCE(s.current_stock, 0) < p.low_stock_threshold THEN 'LOW' " +
-				"ELSE 'NORMAL' END";
-			clauses.push(`${stockCase} = $${idx}`);
-			params.push(filters.stockStatus);
-			idx++;
+			// Cross join with warehouses so a missing `Stock` row counts as 0.
+			const warehouse = filters.warehouseId
+				? Prisma.sql`w.id = ${filters.warehouseId}`
+				: Prisma.sql`TRUE`;
+			conditions.push(Prisma.sql`EXISTS (
+				SELECT 1 FROM warehouses w
+				LEFT JOIN stocks s ON s.warehouse_id = w.id AND s.product_id = p.id
+				WHERE ${warehouse} AND ${STATUS_SQL} = ${filters.stockStatus.toUpperCase()}
+			)`);
 		}
 
-		const whereClause =
-			clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-		return { whereClause, params };
-	}
-
-	/**
-	 * Build the ORDER BY fragment for raw SQL stock queries.
-	 * All columns — including computed ones (currentStock, stockStatus) —
-	 * are sorted at DB level BEFORE pagination for true global ordering.
-	 */
-	private buildRawOrderBy(filters: StockFilters): string {
-		const sortBy = filters.sortBy ?? "name";
-		const sortOrder = (filters.sortOrder ?? "asc").toUpperCase();
-
-		if (!VALID_SORT_COLUMNS.has(sortBy)) {
-			return "ORDER BY p.name ASC";
-		}
-
-		if (!VALID_SORT_DIRECTIONS.has(sortOrder)) {
-			return "ORDER BY p.name ASC";
-		}
-
-		switch (sortBy) {
-			case "code":
-				return `ORDER BY p.barcode ${sortOrder}`;
-			case "name":
-				return `ORDER BY p.name ${sortOrder}`;
-			case "brandName":
-				return `ORDER BY b.name ${sortOrder}`;
-			case "updatedAt":
-				return `ORDER BY p.updated_at ${sortOrder}`;
-			case "minStock":
-				return `ORDER BY p.low_stock_threshold ${sortOrder}`;
-			case "currentStock":
-				return `ORDER BY COALESCE(s.current_stock, 0) ${sortOrder}`;
-			case "stockStatus": {
-				// OUT_OF_STOCK=0, LOW=1, NORMAL=2 for consistent ordering
-				const dir = sortOrder === "DESC" ? "DESC" : "ASC";
-				return `ORDER BY (CASE WHEN COALESCE(s.current_stock, 0) = 0 THEN 0 WHEN COALESCE(s.current_stock, 0) < p.low_stock_threshold THEN 1 ELSE 2 END) ${dir}`;
-			}
-			default:
-				return `ORDER BY p.name ASC`;
-		}
+		return Prisma.join(conditions, " AND ");
 	}
 
 	async findAll(filters: StockFilters): Promise<PaginatedResult<StockEntity>> {
 		const page = Math.max(1, filters.page ?? 1);
-		const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
+		const limit = Math.min(100, Math.max(1, filters.limit ?? 10));
 		const skip = (page - 1) * limit;
+		const where = this.buildWhere(filters);
 
-		const { whereClause, params: whereParams } = this.buildRawWhere(filters);
-		const orderBy = this.buildRawOrderBy(filters);
-
-		// Single raw query: LEFT JOIN aggregates stock BEFORE sort + pagination.
-		// This guarantees GLOBAL ordering — not just within-page sorting.
-		const query = `
-			SELECT
-				p.id          AS product_id,
-				p.barcode     AS product_code,
-				p.name        AS product_name,
-				b.name        AS brand_name,
-				p.cost        AS product_cost,
-				p.price       AS product_price,
-				p.low_stock_threshold AS minimum_stock,
-				p.updated_at,
-				COALESCE(s.current_stock, 0) AS current_stock
-			FROM products p
-			JOIN brands b ON b.id = p.brand_id
-			LEFT JOIN (
-				SELECT product_id, SUM(quantity)::int AS current_stock
-				FROM stocks
-				GROUP BY product_id
-			) s ON s.product_id = p.id
-			${whereClause}
-			${orderBy}
-			LIMIT $${whereParams.length + 1}
-			OFFSET $${whereParams.length + 2}
-		`;
-
-		const countQuery = `
-			SELECT COUNT(*)::int AS total
-			FROM products p
-			LEFT JOIN (
-				SELECT product_id, SUM(quantity)::int AS current_stock
-				FROM stocks
-				GROUP BY product_id
-			) s ON s.product_id = p.id
-			${whereClause}
-		`;
-
-		const allParams = [...whereParams, limit, skip];
-
-		const [rows, countResult] = await Promise.all([
-			this.prisma.$queryRawUnsafe<StockComputedRow[]>(query, ...allParams),
-			this.prisma.$queryRawUnsafe<{ total: number }[]>(
-				countQuery,
-				...whereParams,
-			),
+		const [pageRows, countRows, warehouses] = await Promise.all([
+			this.prisma.$queryRaw<{ id: string }[]>`
+				SELECT p.id FROM products p
+				JOIN brands b ON b.id = p.brand_id
+				WHERE ${where}
+				ORDER BY p.name ASC, p.id ASC
+				LIMIT ${limit} OFFSET ${skip}
+			`,
+			this.prisma.$queryRaw<{ total: number }[]>`
+				SELECT COUNT(*)::int AS total FROM products p
+				JOIN brands b ON b.id = p.brand_id
+				WHERE ${where}
+			`,
+			this.listWarehouses(),
 		]);
 
-		const total = countResult[0]?.total ?? 0;
-
-		const data = rows.map((r) => this.toStockEntity(r));
+		const ids = pageRows.map((r) => r.id);
+		const products = await this.prisma.product.findMany({
+			where: { id: { in: ids } },
+			include: STOCK_INCLUDE,
+		});
+		const byId = new Map(products.map((p) => [p.id, p]));
+		const total = countRows[0]?.total ?? 0;
 
 		return {
-			data,
+			data: ids
+				.map((id) => byId.get(id))
+				.filter((row): row is StockProductRow => row !== undefined)
+				.map((row) => this.present(row, warehouses)),
 			total,
 			page,
 			limit,
@@ -216,73 +140,19 @@ export class InventoryStockService {
 		};
 	}
 
-	async findOne(id: string, includeCost: boolean): Promise<StockEntity> {
-		const row = await this.prisma.product.findUnique({
-			where: { id },
-			include: {
-				brand: { select: { name: true } },
-			},
-		});
+	async findOne(productId: string): Promise<StockEntity> {
+		const [row, warehouses] = await Promise.all([
+			this.prisma.product.findFirst({
+				where: { id: productId, status: true },
+				include: STOCK_INCLUDE,
+			}),
+			this.listWarehouses(),
+		]);
 		if (!row) {
-			throw new NotFoundException(`Producto con id "${id}" no encontrado.`);
+			throw new NotFoundException(
+				`Producto con id "${productId}" no encontrado.`,
+			);
 		}
-
-		const stockMap = await this.aggregateStock([id]);
-		const entity = this.toStockEntityPrisma({
-			...row,
-			_stockCurrent: stockMap.get(id) ?? 0,
-		});
-
-		if (!includeCost) {
-			const { cost: _, ...rest } = entity;
-			return rest as StockEntity;
-		}
-
-		return entity;
-	}
-
-	/** Adapter for Prisma-based findOne (keeps existing pattern). */
-	private toStockEntityPrisma(row: {
-		id: string;
-		barcode: string;
-		name: string;
-		brand: { name: string };
-		cost: Prisma.Decimal;
-		price: Prisma.Decimal;
-		lowStockThreshold: number;
-		updatedAt: Date;
-		_stockCurrent: number;
-	}): StockEntity {
-		const currentStock = row._stockCurrent;
-		return {
-			id: row.id,
-			code: row.barcode,
-			name: row.name,
-			brandName: row.brand.name,
-			currentStock,
-			minStock: row.lowStockThreshold,
-			stockStatus: this.computeStockStatus(currentStock, row.lowStockThreshold),
-			cost: row.cost.toString(),
-			price: row.price.toString(),
-			updatedAt: row.updatedAt,
-		};
-	}
-
-	private async aggregateStock(
-		productIds: string[],
-	): Promise<Map<string, number>> {
-		if (productIds.length === 0) return new Map();
-
-		const rows = await this.prisma.stock.groupBy({
-			by: ["productId"],
-			where: { productId: { in: productIds } },
-			_sum: { quantity: true },
-		});
-
-		const map = new Map<string, number>();
-		for (const row of rows) {
-			map.set(row.productId, row._sum.quantity ?? 0);
-		}
-		return map;
+		return this.present(row, warehouses);
 	}
 }

@@ -1,27 +1,37 @@
-export type StockStatus = "NORMAL" | "LOW" | "OUT_OF_STOCK";
+export type StockStatus = "AVAILABLE" | "LOW" | "OUT";
 
+export type StockStatusFilter = "available" | "low" | "out";
+
+export interface WarehouseStock {
+	warehouseId: string;
+	warehouseName: string;
+	quantity: number;
+	status: StockStatus;
+}
+
+/** Stock view of an active product; never carries cost. */
 export interface StockItem {
 	id: string;
-	code: string;
+	barcode: string;
 	name: string;
-	brandName: string | null;
-	supplierName: string;
-	currentStock: number;
-	minStock: number;
-	stockStatus: StockStatus;
-	cost?: string;
+	brandName: string;
 	price: string;
-	updatedAt: string;
+	warrantyMonths: number;
+	/** One entry per warehouse, same order for every item. */
+	stocks: WarehouseStock[];
+	stockTotal: number;
+}
+
+export interface Warehouse {
+	id: string;
+	name: string;
+	location: string | null;
 }
 
 export interface StockFilters {
 	search?: string;
-	brandId?: string;
-	supplierId?: string;
-	stockStatus?: StockStatus;
-	isActive?: "true" | "false" | "all";
-	sortBy?: string;
-	sortOrder?: "asc" | "desc";
+	stockStatus?: StockStatusFilter;
+	warehouseId?: string;
 	page?: number;
 	limit?: number;
 }

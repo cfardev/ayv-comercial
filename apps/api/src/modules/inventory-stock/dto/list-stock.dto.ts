@@ -1,41 +1,24 @@
 import { IsIn, IsNumberString, IsOptional, IsString } from "class-validator";
-
-const VALID_SORT_ORDERS = ["asc", "desc"] as const;
-
-const VALID_SORT_FIELDS = [
-	"code",
-	"name",
-	"brandName",
-	"currentStock",
-	"minStock",
-	"stockStatus",
-	"updatedAt",
-] as const;
+import {
+	STOCK_STATUS_FILTERS,
+	type StockStatusFilter,
+} from "../interfaces/stock-filters.interface.js";
 
 export class ListStockDto {
+	/** Matches product name, brand name or barcode. */
 	@IsOptional()
 	@IsString()
 	search?: string;
 
 	@IsOptional()
-	@IsString()
-	brandId?: string;
+	@IsIn([...STOCK_STATUS_FILTERS], {
+		message: "El estado debe ser available, low u out.",
+	})
+	stockStatus?: StockStatusFilter;
 
 	@IsOptional()
 	@IsString()
-	stockStatus?: string;
-
-	@IsOptional()
-	@IsString()
-	isActive?: string;
-
-	@IsOptional()
-	@IsIn([...VALID_SORT_FIELDS])
-	sortBy?: string;
-
-	@IsOptional()
-	@IsIn([...VALID_SORT_ORDERS])
-	sortOrder?: string;
+	warehouseId?: string;
 
 	@IsOptional()
 	@IsNumberString()
