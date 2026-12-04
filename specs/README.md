@@ -44,7 +44,7 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-015](tickets/T-015-invoicing-ui-print.md) | UI de facturación e impresión | 2 | T-014 | sí | todo |
 | [T-016](tickets/T-016-inventory-movements.md) | Kardex de movimientos | 3 | T-010, T-011 | sí | done |
 | [T-017](tickets/T-017-low-stock-alerts.md) | Alertas de bajo inventario | 3 | T-009 | sí | done |
-| [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | in-progress |
+| [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | done |
 | [T-019](tickets/T-019-reports-ui-export.md) | UI de reportes y exportación | 3 | T-018 | sí | todo |
 | [T-020](tickets/T-020-api-docs.md) | Documentación de la API | 4 | T-012, T-014, T-016, T-017, T-018 | sí | todo |
 | [T-021](tickets/T-021-final-qa.md) | QA final contra RF/RNF | 4 | todos | no | todo |
