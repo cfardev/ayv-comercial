@@ -464,6 +464,197 @@ describe("SalesService", () => {
 		});
 	});
 
+	describe("authorize", () => {
+		const storedItems = [
+			{ productId: "prod-1", warehouseId: "warehouse-2", quantity: 3 },
+		];
+
+		beforeEach(() => {
+			tx.sale.findUnique.mockResolvedValue({ items: storedItems });
+			root.sale.findUnique.mockResolvedValue(
+				saleRow({ authorizedById: "admin-1" }),
+			);
+		});
+
+		it("BR-SAL-06 / BR-SAL-07: authorizing takes the stored lines from Stock and leaves the sale CONFIRMED with the admin as authorizer", async () => {
+			tx.stock.updateManyAndReturn.mockResolvedValue([{ quantity: 2 }]);
+
+			const sale = await service.authorize("sale-1", ADMIN);
+
+			expect(tx.sale.updateMany.mock.calls[0][0]).toEqual({
+				where: { id: "sale-1", status: SaleStatus.PENDING_AUTHORIZATION },
+				data: {
+					status: SaleStatus.CONFIRMED,
+					confirmedAt: expect.any(Date),
+					authorizedById: "admin-1",
+					authorizedAt: expect.any(Date),
+				},
+			});
+			expect(tx.stock.updateManyAndReturn).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: {
+						productId: "prod-1",
+						warehouseId: "warehouse-2",
+						quantity: { gte: 3 },
+					},
+					data: { quantity: { decrement: 3 } },
+				}),
+			);
+			expect(tx.inventoryMovement.create.mock.calls[0][0].data).toMatchObject({
+				type: MovementType.EXIT,
+				previousQuantity: 5,
+				newQuantity: 2,
+				referenceId: "sale-1",
+				userId: "admin-1",
+			});
+			for (const write of WRITES(root)) {
+				expect(write).not.toHaveBeenCalled();
+			}
+			expect(sale).toMatchObject({ id: "sale-1", authorizedById: "admin-1" });
+		});
+
+		it("BR-SAL-06: authorizing the same sale twice gives 409 the second time and takes the stock once", async () => {
+			// The database row: the conditional update only matches while the sale is pending.
+			let status: SaleStatus = SaleStatus.PENDING_AUTHORIZATION;
+			tx.sale.updateMany.mockImplementation(
+				async (arg: {
+					where: { status: SaleStatus };
+					data: { status: SaleStatus };
+				}) => {
+					if (arg.where.status !== status) return { count: 0 };
+					status = arg.data.status;
+					return { count: 1 };
+				},
+			);
+			tx.stock.updateManyAndReturn.mockResolvedValue([{ quantity: 2 }]);
+
+			const results = await Promise.allSettled([
+				service.authorize("sale-1", ADMIN),
+				service.authorize("sale-1", ADMIN),
+			]);
+
+			expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
+			const second = (results[1] as PromiseRejectedResult).reason;
+			expect(second).toBeInstanceOf(ConflictException);
+			expect(second.message).toBe(
+				"La venta ya no está pendiente de autorización.",
+			);
+			expect(status).toBe(SaleStatus.CONFIRMED);
+			expect(tx.stock.updateManyAndReturn).toHaveBeenCalledTimes(1);
+			expect(tx.inventoryMovement.create).toHaveBeenCalledTimes(1);
+		});
+
+		it("BR-SAL-07: without stock left the approval fails with 409 and rolls back, so the sale stays pending", async () => {
+			tx.stock.updateManyAndReturn.mockResolvedValue([]);
+			tx.product.findUnique.mockResolvedValue({
+				name: "Refrigeradora 10 pies",
+			});
+			tx.warehouse.findUnique.mockResolvedValue({ name: "Bodega 2" });
+
+			const result = service.authorize("sale-1", ADMIN);
+
+			await expect(result).rejects.toBeInstanceOf(ConflictException);
+			await expect(result).rejects.toThrow(
+				"Existencias insuficientes de Refrigeradora 10 pies en Bodega 2",
+			);
+			// The status change was written on `tx`; the error leaving `$transaction` undoes it.
+			expect(root.$transaction).toHaveBeenCalledTimes(1);
+			expect(tx.inventoryMovement.create).not.toHaveBeenCalled();
+			for (const write of WRITES(root)) {
+				expect(write).not.toHaveBeenCalled();
+			}
+		});
+
+		it("an unknown sale gives 404", async () => {
+			tx.sale.findUnique.mockResolvedValue(null);
+
+			await expect(service.authorize("missing", ADMIN)).rejects.toBeInstanceOf(
+				NotFoundException,
+			);
+			expect(tx.sale.updateMany).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("reject", () => {
+		beforeEach(() => {
+			root.sale.updateMany.mockResolvedValue({ count: 1 });
+			root.sale.findUnique.mockResolvedValue(
+				saleRow({
+					status: SaleStatus.IN_PROGRESS,
+					rejectionReason: "Descuento muy alto",
+				}),
+			);
+		});
+
+		it("BR-SAL-06: rejecting a pending sale sends it back to IN_PROGRESS with the reason, without touching Stock", async () => {
+			const sale = await service.reject("sale-1", "Descuento muy alto", ADMIN);
+
+			expect(root.sale.updateMany).toHaveBeenCalledWith({
+				where: { id: "sale-1", status: SaleStatus.PENDING_AUTHORIZATION },
+				data: {
+					status: SaleStatus.IN_PROGRESS,
+					rejectionReason: "Descuento muy alto",
+				},
+			});
+			expect(root.stock.updateManyAndReturn).not.toHaveBeenCalled();
+			expect(sale).toMatchObject({
+				status: SaleStatus.IN_PROGRESS,
+				rejectionReason: "Descuento muy alto",
+			});
+		});
+
+		it("BR-SAL-06: a sale that is no longer pending gives 409; an unknown one gives 404", async () => {
+			root.sale.updateMany.mockResolvedValue({ count: 0 });
+
+			root.sale.count.mockResolvedValueOnce(1);
+			await expect(
+				service.reject("sale-1", "Descuento muy alto", ADMIN),
+			).rejects.toBeInstanceOf(ConflictException);
+
+			root.sale.count.mockResolvedValueOnce(0);
+			await expect(
+				service.reject("missing", "Descuento muy alto", ADMIN),
+			).rejects.toBeInstanceOf(NotFoundException);
+		});
+	});
+
+	describe("findPendingAuthorization", () => {
+		it("D-05: lists only pending sales, oldest first, each line with why it needs authorization", async () => {
+			root.sale.findMany.mockResolvedValue([
+				saleRow({ status: SaleStatus.PENDING_AUTHORIZATION }),
+			]);
+			root.sale.count.mockResolvedValue(11);
+
+			const result = await service.findPendingAuthorization({ page: 2 });
+
+			const args = root.sale.findMany.mock.calls[0][0];
+			expect(args).toMatchObject({
+				where: { status: SaleStatus.PENDING_AUTHORIZATION },
+				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+				skip: 10,
+				take: 10,
+			});
+			expect(root.sale.count).toHaveBeenCalledWith({
+				where: { status: SaleStatus.PENDING_AUTHORIZATION },
+			});
+			expect(result).toMatchObject({
+				total: 11,
+				page: 2,
+				limit: 10,
+				totalPages: 2,
+			});
+			expect(result.data[0]).toMatchObject({
+				sellerName: "Vendedor Uno",
+				customerName: "María López",
+				discountTotal: "50.00",
+			});
+			// BR-SAL-03: 3 units with a discount.
+			expect(result.data[0].items[0].authorizationReason).toBe(
+				"WHOLESALE_DISCOUNT",
+			);
+		});
+	});
+
 	describe("update (resubmit)", () => {
 		beforeEach(() => {
 			tx.sale.findUnique.mockResolvedValue({

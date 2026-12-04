@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getVisibleNavItems } from "@/layouts/nav-items";
 import { useAuth } from "@/lib/auth-context";
 import { LowStockWidget } from "@/modules/alerts/components/low-stock-widget.js";
+import { PendingSalesWidget } from "@/modules/sales/authorization/components/pending-sales-widget.js";
 
 export function DashboardHomePage() {
 	const { user, can } = useAuth();
@@ -17,6 +18,7 @@ export function DashboardHomePage() {
 				<p className="text-sm text-muted-foreground">Accesos rápidos</p>
 			</div>
 
+			<PendingSalesWidget />
 			<LowStockWidget />
 
 			<nav

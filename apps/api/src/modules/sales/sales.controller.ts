@@ -2,6 +2,8 @@ import {
 	Body,
 	Controller,
 	Get,
+	HttpCode,
+	HttpStatus,
 	Param,
 	Post,
 	Put,
@@ -13,7 +15,12 @@ import type { Request } from "express";
 import { RequirePermissions } from "../../auth/decorators/require-permissions.decorator.js";
 import { PermissionsGuard } from "../../auth/guards/permissions.guard.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
-import { CreateSaleDto, ListSalesDto } from "./dto/index.js";
+import {
+	CreateSaleDto,
+	ListPendingSalesDto,
+	ListSalesDto,
+	RejectSaleDto,
+} from "./dto/index.js";
 import type { SaleEntity } from "./entities/sale.entity.js";
 import type {
 	PaginatedResult,
@@ -47,6 +54,15 @@ export class SalesController {
 		return this.salesService.findAll(query, actorOf(req));
 	}
 
+	/** D-05: the authorization queue. Declared before `:id` so the path is not read as an id. */
+	@Get("pending-authorization")
+	@RequirePermissions(PERMISSION_KEYS.SALES_AUTHORIZE)
+	async findPendingAuthorization(
+		@Query() query: ListPendingSalesDto,
+	): Promise<PaginatedResult<SaleWithItems>> {
+		return this.salesService.findPendingAuthorization(query);
+	}
+
 	@Get(":id")
 	@RequirePermissions(PERMISSION_KEYS.SALES_READ_OWN)
 	async findOne(
@@ -74,5 +90,26 @@ export class SalesController {
 		@Req() req: AuthenticatedRequest,
 	): Promise<SaleWithItems> {
 		return this.salesService.update(id, dto, actorOf(req));
+	}
+
+	@Post(":id/authorize")
+	@HttpCode(HttpStatus.OK)
+	@RequirePermissions(PERMISSION_KEYS.SALES_AUTHORIZE)
+	async authorize(
+		@Param("id") id: string,
+		@Req() req: AuthenticatedRequest,
+	): Promise<SaleWithItems> {
+		return this.salesService.authorize(id, actorOf(req));
+	}
+
+	@Post(":id/reject")
+	@HttpCode(HttpStatus.OK)
+	@RequirePermissions(PERMISSION_KEYS.SALES_AUTHORIZE)
+	async reject(
+		@Param("id") id: string,
+		@Body() dto: RejectSaleDto,
+		@Req() req: AuthenticatedRequest,
+	): Promise<SaleWithItems> {
+		return this.salesService.reject(id, dto.reason, actorOf(req));
 	}
 }

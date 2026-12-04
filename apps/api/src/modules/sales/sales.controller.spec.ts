@@ -12,6 +12,7 @@ import { getPermissionsForRole } from "../../auth/permissions/role-permissions.m
 import type { UserPermissionsService } from "../../auth/permissions/user-permissions.service.js";
 import { CreateSaleDto } from "./dto/create-sale.dto.js";
 import { ListSalesDto } from "./dto/list-sales.dto.js";
+import { RejectSaleDto } from "./dto/reject-sale.dto.js";
 import { SalesController } from "./sales.controller.js";
 
 type Handler = keyof SalesController;
@@ -33,6 +34,11 @@ function canCall(handler: Handler, role: UserRole) {
 }
 
 const ALL_HANDLERS: Handler[] = ["findAll", "findOne", "create", "update"];
+const AUTHORIZATION_HANDLERS: Handler[] = [
+	"findPendingAuthorization",
+	"authorize",
+	"reject",
+];
 
 describe("SalesController permissions", () => {
 	it.each([
@@ -48,8 +54,24 @@ describe("SalesController permissions", () => {
 		UserRole.INVENTORY,
 		UserRole.BILLING,
 	])("%s gets 403 on every endpoint", async (role) => {
-		for (const handler of ALL_HANDLERS) {
+		for (const handler of [...ALL_HANDLERS, ...AUTHORIZATION_HANDLERS]) {
 			await expect(canCall(handler, role)).rejects.toBeInstanceOf(
+				ForbiddenException,
+			);
+		}
+	});
+});
+
+describe("Authorization queue permissions (sales:authorize)", () => {
+	it("ADMIN can list, authorize and reject", async () => {
+		for (const handler of AUTHORIZATION_HANDLERS) {
+			await expect(canCall(handler, UserRole.ADMIN)).resolves.toBe(true);
+		}
+	});
+
+	it("a SELLER gets 403 on the queue, authorize and reject", async () => {
+		for (const handler of AUTHORIZATION_HANDLERS) {
+			await expect(canCall(handler, UserRole.SELLER)).rejects.toBeInstanceOf(
 				ForbiddenException,
 			);
 		}
@@ -64,7 +86,7 @@ const pipe = new ValidationPipe({
 });
 
 async function messagesFor(
-	metatype: typeof CreateSaleDto | typeof ListSalesDto,
+	metatype: typeof CreateSaleDto | typeof ListSalesDto | typeof RejectSaleDto,
 	value: unknown,
 ): Promise<string[]> {
 	try {
@@ -168,5 +190,30 @@ describe("ListSalesDto validation", () => {
 				"El límite máximo es 100.",
 			]),
 		);
+	});
+});
+
+describe("RejectSaleDto validation", () => {
+	it("BR-SAL-06: rejecting without a reason is a 400", async () => {
+		expect(await messagesFor(RejectSaleDto, {})).toEqual(
+			expect.arrayContaining(["Escribe el motivo del rechazo."]),
+		);
+	});
+
+	it.each([
+		["shorter than 5 characters once trimmed", "  abcd  "],
+		["longer than 300 characters", "a".repeat(301)],
+	])("rejects a reason %s", async (_, reason) => {
+		expect(await messagesFor(RejectSaleDto, { reason })).toEqual([
+			"El motivo debe tener entre 5 y 300 caracteres.",
+		]);
+	});
+
+	it("accepts a reason of 5 to 300 characters and trims it", async () => {
+		const dto: RejectSaleDto = await pipe.transform(
+			{ reason: "  Descuento muy alto  " },
+			{ type: "body", metatype: RejectSaleDto },
+		);
+		expect(dto.reason).toBe("Descuento muy alto");
 	});
 });

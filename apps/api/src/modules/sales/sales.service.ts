@@ -102,6 +102,12 @@ function saleNotFound(id: string): NotFoundException {
 	return new NotFoundException(`Venta con id "${id}" no encontrada.`);
 }
 
+function saleNotPending(): ConflictException {
+	return new ConflictException(
+		"La venta ya no está pendiente de autorización.",
+	);
+}
+
 function insufficientStock(
 	productName: string,
 	warehouseName: string,
@@ -315,11 +321,7 @@ export class SalesService {
 					: {}),
 			},
 		});
-		if (count === 0) {
-			throw new ConflictException(
-				"La venta ya no está pendiente de autorización.",
-			);
-		}
+		if (count === 0) throw saleNotPending();
 
 		// One lock order for every sale, so two sales sharing stock rows cannot deadlock.
 		const items = [...sale.items].sort((a, b) =>
@@ -430,6 +432,74 @@ export class SalesService {
 			await this.confirmIfAllowed(tx, id, draft, actor);
 		});
 		return this.findOne(id, actor);
+	}
+
+	/**
+	 * BR-SAL-06/07: approves a pending sale. `confirmSale` changes the status only
+	 * from `PENDING_AUTHORIZATION`, so a second approval gets 409, and a line
+	 * without stock gives 409 and rolls back, leaving the sale pending.
+	 */
+	async authorize(id: string, actor: SaleActor): Promise<SaleWithItems> {
+		await this.prisma.$transaction(async (tx) => {
+			const sale = await tx.sale.findUnique({
+				where: { id },
+				select: {
+					items: {
+						select: { productId: true, warehouseId: true, quantity: true },
+					},
+				},
+			});
+			if (!sale) throw saleNotFound(id);
+			await this.confirmSale(tx, { id, items: sale.items }, actor);
+		});
+		return this.findOne(id, actor);
+	}
+
+	/** BR-SAL-06: a rejected sale goes back to its seller (`IN_PROGRESS`) with the reason. */
+	async reject(
+		id: string,
+		reason: string,
+		actor: SaleActor,
+	): Promise<SaleWithItems> {
+		// Conditional, so it cannot undo a concurrent approval.
+		const { count } = await this.prisma.sale.updateMany({
+			where: { id, status: SaleStatus.PENDING_AUTHORIZATION },
+			data: { status: SaleStatus.IN_PROGRESS, rejectionReason: reason },
+		});
+		if (count === 0) {
+			const exists = await this.prisma.sale.count({ where: { id } });
+			throw exists ? saleNotPending() : saleNotFound(id);
+		}
+		return this.findOne(id, actor);
+	}
+
+	/** D-05: the authorization queue, oldest first, each line with its BR-SAL-03 reason. */
+	async findPendingAuthorization(query: {
+		page?: number;
+		limit?: number;
+	}): Promise<PaginatedResult<SaleWithItems>> {
+		const page = Math.max(1, query.page ?? 1);
+		const limit = Math.min(100, Math.max(1, query.limit ?? 10));
+		const where = { status: SaleStatus.PENDING_AUTHORIZATION };
+
+		const [rows, total] = await Promise.all([
+			this.prisma.sale.findMany({
+				where,
+				skip: (page - 1) * limit,
+				take: limit,
+				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+				include: DETAIL_INCLUDE,
+			}),
+			this.prisma.sale.count({ where }),
+		]);
+
+		return {
+			data: rows.map((row) => this.present(row)),
+			total,
+			page,
+			limit,
+			totalPages: Math.ceil(total / limit),
+		};
 	}
 
 	async findAll(
