@@ -2,6 +2,8 @@
 
 ## Commits and PRs
 
+- Always work stacked-to-main: commit directly to `main`. No feature branches and no PRs.
+
 - Do not add Claude's signature: no `Co-Authored-By: Claude ...` trailer in commits and no "Generated with Claude Code" line in PR descriptions.
 
 ## Deploy (Railway)
