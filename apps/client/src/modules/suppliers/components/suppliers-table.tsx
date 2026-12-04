@@ -20,17 +20,21 @@ interface SuppliersTableProps {
 	isLoading?: boolean;
 }
 
-const COL_COUNT = 6;
+// Mobile first: RUC, contact and phone collapse into the first column on narrow screens.
+const HIDE_SM = "hidden sm:table-cell";
+const HIDE_MD = "hidden md:table-cell";
+const CELL_CLASSES = ["", HIDE_SM, HIDE_MD, HIDE_MD, "", ""];
+const COL_COUNT = CELL_CLASSES.length;
 
 function SuppliersTableHead() {
 	return (
 		<TableRow>
 			<TableHead>Proveedor</TableHead>
-			<TableHead>Documento</TableHead>
-			<TableHead>Contacto</TableHead>
-			<TableHead>Teléfono</TableHead>
+			<TableHead className={HIDE_SM}>RUC</TableHead>
+			<TableHead className={HIDE_MD}>Contacto</TableHead>
+			<TableHead className={HIDE_MD}>Teléfono</TableHead>
 			<TableHead>Estado</TableHead>
-			<TableHead className="w-[200px]">Acciones</TableHead>
+			<TableHead>Acciones</TableHead>
 		</TableRow>
 	);
 }
@@ -53,9 +57,9 @@ export function SuppliersTable({
 						{Array.from({ length: 5 }).map((_, index) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows
 							<TableRow key={index}>
-								{Array.from({ length: COL_COUNT }).map((__, cellIndex) => (
+								{CELL_CLASSES.map((className, cellIndex) => (
 									// biome-ignore lint/suspicious/noArrayIndexKey: skeleton cells
-									<TableCell key={cellIndex}>
+									<TableCell key={cellIndex} className={className}>
 										<Skeleton className="h-4 w-full" />
 									</TableCell>
 								))}
@@ -101,6 +105,16 @@ export function SuppliersTable({
 							<TableCell>
 								<div className="flex flex-col gap-1">
 									<span className="font-medium">{supplier.name}</span>
+									<span className="text-sm text-muted-foreground sm:hidden">
+										RUC {supplier.ruc}
+									</span>
+									{supplier.contactName || supplier.phone ? (
+										<span className="text-sm text-muted-foreground md:hidden">
+											{[supplier.contactName, supplier.phone]
+												.filter(Boolean)
+												.join(" · ")}
+										</span>
+									) : null}
 									{supplier.email ? (
 										<span className="text-sm text-muted-foreground">
 											{supplier.email}
@@ -108,9 +122,11 @@ export function SuppliersTable({
 									) : null}
 								</div>
 							</TableCell>
-							<TableCell>{supplier.taxId}</TableCell>
-							<TableCell>{supplier.contactName || "—"}</TableCell>
-							<TableCell>{supplier.phone || "—"}</TableCell>
+							<TableCell className={HIDE_SM}>{supplier.ruc}</TableCell>
+							<TableCell className={HIDE_MD}>
+								{supplier.contactName || "—"}
+							</TableCell>
+							<TableCell className={HIDE_MD}>{supplier.phone || "—"}</TableCell>
 							<TableCell>
 								<Badge variant={supplier.status ? "default" : "destructive"}>
 									{supplier.status ? "Activo" : "Inactivo"}
@@ -122,30 +138,33 @@ export function SuppliersTable({
 										variant="default"
 										size="sm"
 										className="cursor-pointer bg-blue-700 text-white hover:bg-blue-800"
+										aria-label={`Editar ${supplier.name}`}
 										onClick={() => onEdit(supplier)}
 									>
 										<IconEdit className="h-4 w-4" />
-										Editar
+										<span className="hidden sm:inline">Editar</span>
 									</Button>
 									{supplier.status ? (
 										<Button
 											variant="default"
 											size="sm"
 											className="cursor-pointer bg-red-700 text-white hover:bg-red-800"
+											aria-label={`Desactivar ${supplier.name}`}
 											onClick={() => onDeactivate(supplier)}
 										>
 											<IconTrash className="h-4 w-4" />
-											Desactivar
+											<span className="hidden sm:inline">Desactivar</span>
 										</Button>
 									) : (
 										<Button
 											variant="default"
 											size="sm"
 											className="cursor-pointer bg-green-700 text-white hover:bg-green-800"
+											aria-label={`Reactivar ${supplier.name}`}
 											onClick={() => onReactivate(supplier)}
 										>
 											<IconRefresh className="h-4 w-4" />
-											Reactivar
+											<span className="hidden sm:inline">Reactivar</span>
 										</Button>
 									)}
 								</div>

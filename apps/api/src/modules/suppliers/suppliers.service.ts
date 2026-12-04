@@ -6,13 +6,19 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
-import type { CreateSupplierDto } from "./dto/create-supplier.dto.js";
+import {
+	type CreateSupplierDto,
+	normalizeRuc,
+} from "./dto/create-supplier.dto.js";
 import type { UpdateSupplierDto } from "./dto/update-supplier.dto.js";
 import type { SupplierEntity } from "./entities/supplier.entity.js";
+import type { SupplierSummaryEntity } from "./entities/supplier-summary.entity.js";
 import type {
 	PaginatedResult,
 	SupplierFilters,
 } from "./interfaces/supplier-filters.interface.js";
+
+const PICKER_DEFAULT_LIMIT = 50;
 
 @Injectable()
 export class SuppliersService {
@@ -91,7 +97,7 @@ export class SuppliersService {
 		filters: SupplierFilters,
 	): Promise<PaginatedResult<SupplierEntity>> {
 		const page = Math.max(1, filters.page ?? 1);
-		const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
+		const limit = Math.min(100, Math.max(1, filters.limit ?? 10));
 		const skip = (page - 1) * limit;
 		const rawStatus = filters.status ?? "true";
 
@@ -101,7 +107,7 @@ export class SuppliersService {
 			const term = filters.search.trim();
 			where.OR = [
 				{ name: { contains: term, mode: "insensitive" } },
-				{ ruc: { contains: term, mode: "insensitive" } },
+				{ ruc: { contains: normalizeRuc(term) } },
 				{ contactName: { contains: term, mode: "insensitive" } },
 				{ email: { contains: term, mode: "insensitive" } },
 				{ phone: { contains: term, mode: "insensitive" } },
@@ -131,6 +137,33 @@ export class SuppliersService {
 		};
 	}
 
+	/** Active suppliers for the inventory-entry selector. */
+	async findForPicker(query: {
+		search?: string;
+		limit?: number;
+	}): Promise<SupplierSummaryEntity[]> {
+		const limit = Math.min(
+			100,
+			Math.max(1, query.limit ?? PICKER_DEFAULT_LIMIT),
+		);
+		const where: Prisma.SupplierWhereInput = { status: true };
+
+		if (query.search?.trim()) {
+			const term = query.search.trim();
+			where.OR = [
+				{ name: { contains: term, mode: "insensitive" } },
+				{ ruc: { contains: normalizeRuc(term) } },
+			];
+		}
+
+		return this.prisma.supplier.findMany({
+			where,
+			orderBy: { name: "asc" },
+			take: limit,
+			select: { id: true, name: true, ruc: true },
+		});
+	}
+
 	async findOne(id: string): Promise<SupplierEntity> {
 		const supplier = await this.prisma.supplier.findUnique({ where: { id } });
 		if (!supplier) {
@@ -145,7 +178,7 @@ export class SuppliersService {
 		actorId: string,
 	): Promise<SupplierEntity> {
 		const name = dto.name.trim();
-		const ruc = dto.ruc.trim();
+		const ruc = dto.ruc;
 
 		await this.assertNameUnique(name);
 		await this.assertRucUnique(ruc);
@@ -185,7 +218,7 @@ export class SuppliersService {
 		}
 
 		const nextName = dto.name !== undefined ? dto.name.trim() : existing.name;
-		const nextRuc = dto.ruc !== undefined ? dto.ruc.trim() : existing.ruc;
+		const nextRuc = dto.ruc ?? existing.ruc;
 
 		if (dto.name !== undefined && nextName !== existing.name) {
 			await this.assertNameUnique(nextName, id);

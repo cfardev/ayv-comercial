@@ -1,15 +1,21 @@
 export interface Supplier {
 	id: string;
 	name: string;
-	taxId: string;
+	ruc: string;
 	contactName: string | null;
 	phone: string | null;
 	email: string | null;
 	address: string | null;
-	commercialConditions: string | null;
 	status: boolean;
 	createdAt: string;
 	updatedAt: string;
+}
+
+/** Row of `GET /api/suppliers/picker`: active suppliers only. */
+export interface SupplierSummary {
+	id: string;
+	name: string;
+	ruc: string;
 }
 
 export interface SupplierFilters {
@@ -27,22 +33,14 @@ export interface PaginatedResponse<T> {
 	totalPages: number;
 }
 
+/** Optional fields go as `null` when blank, so an edit can clear them. */
 export interface CreateSupplierPayload {
 	name: string;
-	taxId: string;
-	contactName?: string;
-	phone?: string;
-	email?: string;
-	address?: string;
-	commercialConditions?: string;
+	ruc: string;
+	contactName: string | null;
+	phone: string | null;
+	email: string | null;
+	address: string | null;
 }
 
-export interface UpdateSupplierPayload {
-	name?: string;
-	taxId?: string;
-	contactName?: string;
-	phone?: string;
-	email?: string;
-	address?: string;
-	commercialConditions?: string;
-}
+export type UpdateSupplierPayload = Partial<CreateSupplierPayload>;

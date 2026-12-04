@@ -109,7 +109,7 @@ export function ProveedoresPage() {
 
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight">Proveedores</h1>
 					<p className="text-sm text-muted-foreground">
@@ -128,7 +128,7 @@ export function ProveedoresPage() {
 				<div className="relative min-w-[200px] flex-1">
 					<IconSearch className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
-						placeholder="Buscar por nombre, documento o contacto..."
+						placeholder="Buscar por nombre, RUC o contacto..."
 						value={search}
 						onChange={(event) => {
 							setSearch(event.target.value);

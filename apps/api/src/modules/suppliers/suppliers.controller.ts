@@ -17,8 +17,10 @@ import { PermissionsGuard } from "../../auth/guards/permissions.guard.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
 import { CreateSupplierDto } from "./dto/create-supplier.dto.js";
 import { ListSuppliersDto } from "./dto/list-suppliers.dto.js";
+import { ListSuppliersPickerDto } from "./dto/list-suppliers-picker.dto.js";
 import { UpdateSupplierDto } from "./dto/update-supplier.dto.js";
 import type { SupplierEntity } from "./entities/supplier.entity.js";
+import type { SupplierSummaryEntity } from "./entities/supplier-summary.entity.js";
 import type {
 	PaginatedResult,
 	SupplierFilters,
@@ -50,6 +52,14 @@ export class SuppliersController {
 		};
 
 		return this.suppliersService.findAll(filters);
+	}
+
+	@Get("picker")
+	@RequirePermissions(PERMISSION_KEYS.SUPPLIERS_READ)
+	async findForPicker(
+		@Query() query: ListSuppliersPickerDto,
+	): Promise<SupplierSummaryEntity[]> {
+		return this.suppliersService.findForPicker(query);
 	}
 
 	@Get(":id")

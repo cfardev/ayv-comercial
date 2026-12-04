@@ -5,6 +5,7 @@ import type {
 	PaginatedResponse,
 	Supplier,
 	SupplierFilters,
+	SupplierSummary,
 	UpdateSupplierPayload,
 } from "../types/api.js";
 
@@ -31,6 +32,25 @@ async function fetchSuppliers(
 	}
 
 	return response.json() as Promise<PaginatedResponse<Supplier>>;
+}
+
+async function fetchSuppliersPicker(
+	search: string,
+): Promise<SupplierSummary[]> {
+	const params = new URLSearchParams();
+	if (search.trim()) params.set("search", search.trim());
+
+	const response = await authFetch(
+		`${API_BASE}/suppliers/picker?${params.toString()}`,
+	);
+	if (!response.ok) {
+		const error = await response.json().catch(() => ({}));
+		throw new Error(
+			(error as { message?: string }).message ?? "Error al obtener proveedores",
+		);
+	}
+
+	return response.json() as Promise<SupplierSummary[]>;
 }
 
 async function createSupplier(data: CreateSupplierPayload): Promise<Supplier> {
@@ -104,6 +124,14 @@ export function useSuppliers(filters: SupplierFilters) {
 	return useQuery({
 		queryKey: [...suppliersQueryKeyRoot, filters],
 		queryFn: () => fetchSuppliers(filters),
+	});
+}
+
+/** Active suppliers (up to 50) for selectors such as the inventory-entry form. */
+export function useSuppliersPicker(search = "") {
+	return useQuery({
+		queryKey: [...suppliersQueryKeyRoot, "picker", search],
+		queryFn: () => fetchSuppliersPicker(search),
 	});
 }
 

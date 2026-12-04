@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Supplier } from "../types/api.js";
+import type { CreateSupplierPayload, Supplier } from "../types/api.js";
 import {
 	type SupplierFormValues,
 	supplierFormSchema,
@@ -21,14 +21,11 @@ function PageFormFooter(props: ComponentPropsWithoutRef<"div">) {
 	);
 }
 
-export interface SupplierFormSubmitData {
-	name: string;
-	taxId: string;
-	contactName?: string;
-	phone?: string;
-	email?: string;
-	address?: string;
-	commercialConditions?: string;
+export type SupplierFormSubmitData = CreateSupplierPayload;
+
+function blankToNull(value: string): string | null {
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? trimmed : null;
 }
 
 export interface SupplierFormProps {
@@ -56,12 +53,11 @@ export function SupplierForm({
 		resolver: zodResolver(supplierFormSchema),
 		defaultValues: {
 			name: "",
-			taxId: "",
+			ruc: "",
 			contactName: "",
 			phone: "",
 			email: "",
 			address: "",
-			commercialConditions: "",
 		},
 	});
 
@@ -69,12 +65,11 @@ export function SupplierForm({
 		if (active) {
 			form.reset({
 				name: supplier?.name ?? "",
-				taxId: supplier?.taxId ?? "",
+				ruc: supplier?.ruc ?? "",
 				contactName: supplier?.contactName ?? "",
 				phone: supplier?.phone ?? "",
 				email: supplier?.email ?? "",
 				address: supplier?.address ?? "",
-				commercialConditions: supplier?.commercialConditions ?? "",
 			});
 		}
 	}, [active, supplier, form]);
@@ -89,12 +84,11 @@ export function SupplierForm({
 		form.clearErrors("root");
 		onSubmit({
 			name: values.name,
-			taxId: values.taxId,
-			contactName: values.contactName?.trim(),
-			phone: values.phone?.trim(),
-			email: values.email?.trim(),
-			address: values.address?.trim(),
-			commercialConditions: values.commercialConditions?.trim(),
+			ruc: values.ruc,
+			contactName: blankToNull(values.contactName),
+			phone: blankToNull(values.phone),
+			email: blankToNull(values.email),
+			address: blankToNull(values.address),
 		});
 	}
 
@@ -103,11 +97,11 @@ export function SupplierForm({
 			<div className="grid gap-4 sm:grid-cols-2">
 				<div className="space-y-2">
 					<Label htmlFor={`${idPrefix}-name`}>
-						Nombre <span className="text-destructive">*</span>
+						Nombre o razón social <span className="text-destructive">*</span>
 					</Label>
 					<Input
 						id={`${idPrefix}-name`}
-						placeholder="Ej. Distribuidora Andina"
+						placeholder="Ej. Distribuidora Andina S.A."
 						{...form.register("name")}
 					/>
 					{form.formState.errors.name ? (
@@ -118,17 +112,19 @@ export function SupplierForm({
 				</div>
 
 				<div className="space-y-2">
-					<Label htmlFor={`${idPrefix}-tax-id`}>
-						Documento fiscal <span className="text-destructive">*</span>
+					<Label htmlFor={`${idPrefix}-ruc`}>
+						RUC <span className="text-destructive">*</span>
 					</Label>
 					<Input
-						id={`${idPrefix}-tax-id`}
-						placeholder="Ej. J-12345678-9"
-						{...form.register("taxId")}
+						id={`${idPrefix}-ruc`}
+						placeholder="Ej. J0310000000001"
+						maxLength={20}
+						className="uppercase"
+						{...form.register("ruc")}
 					/>
-					{form.formState.errors.taxId ? (
+					{form.formState.errors.ruc ? (
 						<p className="text-sm text-destructive">
-							{form.formState.errors.taxId.message}
+							{form.formState.errors.ruc.message}
 						</p>
 					) : null}
 				</div>
@@ -153,7 +149,8 @@ export function SupplierForm({
 					<Label htmlFor={`${idPrefix}-phone`}>Teléfono</Label>
 					<Input
 						id={`${idPrefix}-phone`}
-						placeholder="Ej. 0412-5551234"
+						type="tel"
+						placeholder="Ej. 2222-3333"
 						{...form.register("phone")}
 					/>
 					{form.formState.errors.phone ? (
@@ -190,23 +187,6 @@ export function SupplierForm({
 				{form.formState.errors.address ? (
 					<p className="text-sm text-destructive">
 						{form.formState.errors.address.message}
-					</p>
-				) : null}
-			</div>
-
-			<div className="space-y-2">
-				<Label htmlFor={`${idPrefix}-conditions`}>
-					Condiciones comerciales
-				</Label>
-				<Textarea
-					id={`${idPrefix}-conditions`}
-					placeholder="Observaciones, plazos o acuerdos comerciales"
-					rows={3}
-					{...form.register("commercialConditions")}
-				/>
-				{form.formState.errors.commercialConditions ? (
-					<p className="text-sm text-destructive">
-						{form.formState.errors.commercialConditions.message}
 					</p>
 				) : null}
 			</div>
