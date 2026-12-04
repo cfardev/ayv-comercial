@@ -1,14 +1,19 @@
 import {
 	BadRequestException,
-	ForbiddenException,
+	ConflictException,
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common";
 import bcrypt from "bcryptjs";
-import { UserRole, UserStatus } from "../../../generated/prisma/client.js";
+import {
+	type Prisma,
+	UserRole,
+	UserStatus,
+} from "../../../generated/prisma/client.js";
 import { userRoleToResponse } from "../../common/constants/user-role-labels.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
 import type { CreateUserDto } from "./dto/create-user.dto.js";
+import type { ResetPasswordDto } from "./dto/reset-password.dto.js";
 import type { UpdateUserDto } from "./dto/update-user.dto.js";
 import type { UserEntity } from "./entities/user.entity.js";
 import type {
@@ -18,98 +23,89 @@ import type {
 
 const BCRYPT_ROUNDS = 12;
 
-type UserRow = {
-	id: string;
-	fullName: string;
-	email: string | null;
-	status: UserStatus;
-	role: UserRole;
-	failedAttempts: number;
-	lockoutUntil: Date | null;
-	createdAt: Date;
-	updatedAt: Date;
-};
+/** Every read and write selects these columns, so the password hash never leaves the service. */
+const USER_SELECT = {
+	id: true,
+	fullName: true,
+	username: true,
+	email: true,
+	status: true,
+	role: true,
+	createdAt: true,
+	updatedAt: true,
+} satisfies Prisma.UserSelect;
+
+type UserRow = Prisma.UserGetPayload<{ select: typeof USER_SELECT }>;
+
+export const USERNAME_TAKEN = "Ya existe un usuario con ese nombre de usuario";
+export const EMAIL_TAKEN = "Ya existe un usuario con ese correo";
+export const LAST_ADMIN =
+	"Debe quedar al menos un administrador activo en el sistema";
+
+function toUserEntity(user: UserRow): UserEntity {
+	return { ...user, role: userRoleToResponse(user.role) };
+}
+
+/** The unique index decides; a P2002 names the column (`username` or `email`) in its message. */
+async function conflictOnDuplicate(
+	write: () => Promise<UserRow>,
+): Promise<UserRow> {
+	try {
+		return await write();
+	} catch (err: unknown) {
+		const { code, message } = (err ?? {}) as {
+			code?: string;
+			message?: string;
+		};
+		if (code === "P2002") {
+			throw new ConflictException(
+				message?.includes("email") ? EMAIL_TAKEN : USERNAME_TAKEN,
+			);
+		}
+		throw err;
+	}
+}
 
 @Injectable()
 export class UsersService {
 	constructor(private readonly prisma: PrismaService) {}
 
-	private toUserEntity(user: UserRow): UserEntity {
-		return {
-			...user,
-			role: userRoleToResponse(user.role),
-		};
-	}
-
-	async create(dto: CreateUserDto, actorId: string): Promise<UserEntity> {
-		const existingEmail = await this.prisma.user.findUnique({
-			where: { email: dto.email },
-		});
-
-		if (existingEmail) {
-			throw new BadRequestException("El correo electrónico ya está en uso");
-		}
-
-		const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
-
-		const user = await this.prisma.user.create({
-			data: {
-				fullName: dto.fullName,
-				username: dto.email, // TODO(T-005): take the username from the form
-				email: dto.email,
-				password: hashedPassword,
-				role: dto.role,
-				status: "ACTIVE" as UserStatus,
-			},
-		});
-
-		await this.prisma.userAuditLog.create({
-			data: {
-				userId: user.id,
-				actorId,
-				action: "CREATE",
-				details: {
-					email: user.email,
-					role: dto.role,
-				},
-			},
-		});
-
-		return this.toUserEntity(user);
-	}
-
 	async findAll(filters: UserFilters): Promise<PaginatedResult<UserEntity>> {
-		const { search, status, role, page, limit } = filters;
+		const page = filters.page ?? 1;
+		const limit = filters.limit ?? 10;
+		const status = filters.status ?? "true";
+		const search = filters.search?.trim();
 
-		const where: Record<string, unknown> = {};
-
-		if (search) {
-			where.OR = [
-				{ fullName: { contains: search, mode: "insensitive" } },
-				{ email: { contains: search, mode: "insensitive" } },
-			];
-		}
-
-		if (status && status !== "ALL") {
-			where.status = status;
-		}
-
-		if (role) {
-			where.role = role;
-		}
+		const where: Prisma.UserWhereInput = {
+			...(search
+				? {
+						OR: [
+							{ fullName: { contains: search, mode: "insensitive" } },
+							{ username: { contains: search, mode: "insensitive" } },
+						],
+					}
+				: {}),
+			...(filters.role ? { role: filters.role } : {}),
+			...(status !== "ALL"
+				? {
+						status: status === "true" ? UserStatus.ACTIVE : UserStatus.INACTIVE,
+					}
+				: {}),
+		};
 
 		const [data, total] = await Promise.all([
 			this.prisma.user.findMany({
 				where,
+				select: USER_SELECT,
 				skip: (page - 1) * limit,
 				take: limit,
-				orderBy: { createdAt: "desc" },
+				orderBy: { fullName: "asc" },
 			}),
 			this.prisma.user.count({ where }),
 		]);
 
 		return {
-			data: data.map((u) => this.toUserEntity(u)),
+			data: data.map(toUserEntity),
 			total,
 			page,
 			limit,
@@ -118,15 +114,33 @@ export class UsersService {
 	}
 
 	async findOne(id: string): Promise<UserEntity> {
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-		});
+		return toUserEntity(await this.findRow(id));
+	}
 
-		if (!user) {
-			throw new NotFoundException("Usuario no encontrado");
-		}
+	async create(dto: CreateUserDto, actorId: string): Promise<UserEntity> {
+		const password = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
-		return this.toUserEntity(user);
+		const user = await conflictOnDuplicate(() =>
+			this.prisma.user.create({
+				data: {
+					fullName: dto.fullName,
+					username: dto.username,
+					email: dto.email || null,
+					password,
+					role: dto.role,
+					auditLogs: {
+						create: {
+							actorId,
+							action: "USER_CREATED",
+							details: { username: dto.username, role: dto.role },
+						},
+					},
+				},
+				select: USER_SELECT,
+			}),
+		);
+
+		return toUserEntity(user);
 	}
 
 	async update(
@@ -134,173 +148,129 @@ export class UsersService {
 		dto: UpdateUserDto,
 		actorId: string,
 	): Promise<UserEntity> {
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-		});
-
-		if (!user) {
-			throw new NotFoundException("Usuario no encontrado");
+		const existing = await this.findRow(id);
+		if (dto.role && dto.role !== UserRole.ADMIN) {
+			await this.assertAnotherActiveAdmin(existing);
 		}
 
-		if (dto.email && dto.email !== user.email) {
-			const existingEmail = await this.prisma.user.findUnique({
-				where: { email: dto.email },
-			});
-			if (existingEmail) {
-				throw new BadRequestException("El correo electrónico ya está en uso");
-			}
-		}
+		const changes = {
+			fullName: dto.fullName,
+			username: dto.username,
+			email: dto.email === undefined ? undefined : dto.email || null,
+			role: dto.role,
+		};
 
-		const updatedUser = await this.prisma.user.update({
-			where: { id },
-			data: {
-				...(dto.fullName && { fullName: dto.fullName }),
-				...(dto.email && { email: dto.email }),
-				...(dto.role !== undefined && { role: dto.role }),
-			},
-		});
+		const user = await conflictOnDuplicate(() =>
+			this.prisma.user.update({
+				where: { id },
+				data: {
+					...changes,
+					auditLogs: {
+						create: {
+							actorId,
+							action: "USER_UPDATED",
+							// JSON drops the undefined keys: only the fields sent are logged.
+							details: JSON.parse(JSON.stringify({ changes })),
+						},
+					},
+				},
+				select: USER_SELECT,
+			}),
+		);
 
-		await this.prisma.userAuditLog.create({
-			data: {
-				userId: id,
-				actorId,
-				action: "UPDATE",
-				details: JSON.parse(JSON.stringify({ changes: dto })),
-			},
-		});
-
-		return this.toUserEntity(updatedUser);
+		return toUserEntity(user);
 	}
 
 	async deactivate(id: string, actorId: string): Promise<UserEntity> {
 		if (id === actorId) {
-			throw new ForbiddenException("No puedes desactivarte a ti mismo");
+			throw new BadRequestException("No puedes desactivar tu propio usuario");
 		}
 
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-		});
-
-		if (!user) {
-			throw new NotFoundException("Usuario no encontrado");
-		}
-
-		if (user.status === "INACTIVE") {
+		const existing = await this.findRow(id);
+		if (existing.status === UserStatus.INACTIVE) {
 			throw new BadRequestException("El usuario ya está inactivo");
 		}
+		await this.assertAnotherActiveAdmin(existing);
 
-		if (user.role === UserRole.ADMIN) {
-			throw new ForbiddenException(
-				"No se puede desactivar un usuario administrador",
-			);
-		}
-
-		const deactivatedUser = await this.prisma.user.update({
-			where: { id },
-			data: { status: "INACTIVE" as UserStatus },
-		});
-
-		await this.prisma.userAuditLog.create({
-			data: {
-				userId: id,
-				actorId,
-				action: "DEACTIVATE",
-				details: { previousStatus: user.status },
-			},
-		});
-
-		return this.toUserEntity(deactivatedUser);
+		return this.setStatus(id, UserStatus.INACTIVE, "USER_DEACTIVATED", actorId);
 	}
 
 	async reactivate(id: string, actorId: string): Promise<UserEntity> {
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-		});
-
-		if (!user) {
-			throw new NotFoundException("Usuario no encontrado");
-		}
-
-		if (user.status === "ACTIVE") {
+		const existing = await this.findRow(id);
+		if (existing.status === UserStatus.ACTIVE) {
 			throw new BadRequestException("El usuario ya está activo");
 		}
 
-		const reactivatedUser = await this.prisma.user.update({
-			where: { id },
-			data: { status: "ACTIVE" as UserStatus },
-		});
+		return this.setStatus(id, UserStatus.ACTIVE, "USER_REACTIVATED", actorId);
+	}
 
-		await this.prisma.userAuditLog.create({
+	/** Stores only the bcrypt hash; also lifts a login lockout so the user can sign in right away. */
+	async resetPassword(
+		id: string,
+		dto: ResetPasswordDto,
+		actorId: string,
+	): Promise<UserEntity> {
+		await this.findRow(id);
+		const password = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+
+		const user = await this.prisma.user.update({
+			where: { id },
 			data: {
-				userId: id,
-				actorId,
-				action: "REACTIVATE",
-				details: { previousStatus: user.status },
+				password,
+				failedAttempts: 0,
+				lockoutUntil: null,
+				auditLogs: { create: { actorId, action: "USER_PASSWORD_RESET" } },
 			},
+			select: USER_SELECT,
 		});
 
-		return this.toUserEntity(reactivatedUser);
+		return toUserEntity(user);
 	}
 
-	async canHardDelete(id: string): Promise<boolean> {
+	private async findRow(id: string): Promise<UserRow> {
 		const user = await this.prisma.user.findUnique({
 			where: { id },
-			include: {
-				sales: true,
-				inventoryMovements: true,
-				performedActions: true,
-			},
+			select: USER_SELECT,
 		});
-
-		if (!user) return false;
-		if (user.status !== "INACTIVE") return false;
-
-		const hasSales = user.sales.length > 0;
-		const hasInventoryMovements = user.inventoryMovements.length > 0;
-		const hasPerformedActions = user.performedActions.length > 0;
-
-		return !hasSales && !hasInventoryMovements && !hasPerformedActions;
-	}
-
-	async hardDelete(id: string, actorId: string): Promise<void> {
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-		});
-
 		if (!user) {
 			throw new NotFoundException("Usuario no encontrado");
 		}
+		return user;
+	}
 
-		if (user.role === UserRole.ADMIN) {
-			throw new ForbiddenException(
-				"No se puede eliminar permanentemente un usuario administrador",
-			);
+	/**
+	 * Rejects losing an active admin when no other one is left.
+	 * shortcut: count-then-write is not atomic; two admins demoting each other at
+	 * the same instant could both pass. Upgrade to a serializable transaction if
+	 * the shop ever has more than a couple of admins acting concurrently.
+	 */
+	private async assertAnotherActiveAdmin(user: UserRow): Promise<void> {
+		if (user.role !== UserRole.ADMIN || user.status !== UserStatus.ACTIVE) {
+			return;
 		}
-
-		if (user.status !== "INACTIVE") {
-			throw new BadRequestException(
-				"Solo usuarios inactivos pueden ser eliminados permanentemente",
-			);
-		}
-
-		const canDelete = await this.canHardDelete(id);
-		if (!canDelete) {
-			throw new BadRequestException(
-				"El usuario tiene registros asociados y no puede ser eliminado",
-			);
-		}
-
-		await this.prisma.userAuditLog.create({
-			data: {
-				userId: id,
-				actorId,
-				action: "HARD_DELETE",
-				details: { email: user.email },
+		const otherActiveAdmins = await this.prisma.user.count({
+			where: {
+				role: UserRole.ADMIN,
+				status: UserStatus.ACTIVE,
+				id: { not: user.id },
 			},
 		});
+		if (otherActiveAdmins === 0) {
+			throw new BadRequestException(LAST_ADMIN);
+		}
+	}
 
-		await this.prisma.userAuditLog.deleteMany({ where: { userId: id } });
-
-		await this.prisma.user.delete({ where: { id } });
+	private async setStatus(
+		id: string,
+		status: UserStatus,
+		action: string,
+		actorId: string,
+	): Promise<UserEntity> {
+		const user = await this.prisma.user.update({
+			where: { id },
+			data: { status, auditLogs: { create: { actorId, action } } },
+			select: USER_SELECT,
+		});
+		return toUserEntity(user);
 	}
 }

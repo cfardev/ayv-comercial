@@ -10,78 +10,33 @@ import type {
 
 const API_BASE = "/api";
 
-async function fetchUsers(
-	filters: UserFilters,
-): Promise<PaginatedResponse<User>> {
+/** Throws the API message (Spanish) so forms and toasts can show it as is. */
+async function request<T>(
+	path: string,
+	fallbackError: string,
+	init?: RequestInit,
+): Promise<T> {
+	const res = await authFetch(`${API_BASE}${path}`, init);
+	if (!res.ok) {
+		const error = (await res.json().catch(() => ({}))) as {
+			message?: string | string[];
+		};
+		const message = Array.isArray(error.message)
+			? error.message[0]
+			: error.message;
+		throw new Error(message ?? fallbackError);
+	}
+	return res.json() as Promise<T>;
+}
+
+function fetchUsers(filters: UserFilters): Promise<PaginatedResponse<User>> {
 	const params = new URLSearchParams();
 	if (filters.search) params.set("search", filters.search);
-	if (filters.status && filters.status !== "ALL")
-		params.set("status", filters.status);
 	if (filters.role) params.set("role", filters.role);
+	if (filters.status) params.set("status", filters.status);
 	if (filters.page) params.set("page", String(filters.page));
 	if (filters.limit) params.set("limit", String(filters.limit));
-
-	const res = await authFetch(`${API_BASE}/users?${params.toString()}`);
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({}));
-		throw new Error(data.message ?? "Error al obtener usuarios");
-	}
-	return res.json();
-}
-
-async function fetchUser(id: string): Promise<User> {
-	const res = await authFetch(`${API_BASE}/users/${id}`);
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({}));
-		throw new Error(data.message ?? "Error al obtener usuario");
-	}
-	return res.json();
-}
-
-async function createUser(data: CreateUserPayload): Promise<User> {
-	const res = await authFetch(`${API_BASE}/users`, {
-		method: "POST",
-		body: JSON.stringify(data),
-	});
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al crear usuario");
-	}
-	return res.json();
-}
-
-async function updateUser(id: string, data: UpdateUserPayload): Promise<User> {
-	const res = await authFetch(`${API_BASE}/users/${id}`, {
-		method: "PATCH",
-		body: JSON.stringify(data),
-	});
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al actualizar usuario");
-	}
-	return res.json();
-}
-
-async function deactivateUser(id: string): Promise<User> {
-	const res = await authFetch(`${API_BASE}/users/${id}/deactivate`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al desactivar usuario");
-	}
-	return res.json();
-}
-
-async function reactivateUser(id: string): Promise<User> {
-	const res = await authFetch(`${API_BASE}/users/${id}/reactivate`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al reactivar usuario");
-	}
-	return res.json();
+	return request(`/users?${params.toString()}`, "Error al obtener usuarios");
 }
 
 export function useUsers(filters: UserFilters) {
@@ -91,89 +46,60 @@ export function useUsers(filters: UserFilters) {
 	});
 }
 
-export function useUser(id: string) {
-	return useQuery({
-		queryKey: ["users", id],
-		queryFn: () => fetchUser(id),
-		enabled: !!id,
+/** Every mutation refreshes the users lists. */
+function useUserMutation<TVariables>(
+	mutationFn: (variables: TVariables) => Promise<User>,
+) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn,
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["users"] });
+		},
 	});
 }
 
 export function useCreateUser() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: createUser,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ["users"] });
-		},
-	});
+	return useUserMutation((data: CreateUserPayload) =>
+		request<User>("/users", "Error al crear usuario", {
+			method: "POST",
+			body: JSON.stringify(data),
+		}),
+	);
 }
 
 export function useUpdateUser() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: ({ id, data }: { id: string; data: UpdateUserPayload }) =>
-			updateUser(id, data),
-		onSuccess: (_, variables) => {
-			void queryClient.invalidateQueries({ queryKey: ["users"] });
-			void queryClient.invalidateQueries({ queryKey: ["users", variables.id] });
-		},
-	});
+	return useUserMutation(
+		({ id, data }: { id: string; data: UpdateUserPayload }) =>
+			request<User>(`/users/${id}`, "Error al actualizar usuario", {
+				method: "PATCH",
+				body: JSON.stringify(data),
+			}),
+	);
 }
 
 export function useDeactivateUser() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: deactivateUser,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ["users"] });
-		},
-	});
+	return useUserMutation((id: string) =>
+		request<User>(`/users/${id}/deactivate`, "Error al desactivar usuario", {
+			method: "POST",
+		}),
+	);
 }
 
 export function useReactivateUser() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: reactivateUser,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ["users"] });
-		},
-	});
+	return useUserMutation((id: string) =>
+		request<User>(`/users/${id}/reactivate`, "Error al reactivar usuario", {
+			method: "POST",
+		}),
+	);
 }
 
-async function hardDeleteUser(id: string): Promise<void> {
-	const res = await authFetch(`${API_BASE}/users/${id}`, {
-		method: "DELETE",
-	});
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al eliminar usuario");
-	}
-}
-
-async function checkCanHardDelete(id: string): Promise<{ canDelete: boolean }> {
-	const res = await authFetch(`${API_BASE}/users/${id}/can-hard-delete`);
-	if (!res.ok) {
-		const error = await res.json().catch(() => ({}));
-		throw new Error(error.message ?? "Error al verificar eliminación");
-	}
-	return res.json();
-}
-
-export function useHardDeleteUser() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: hardDeleteUser,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ["users"] });
-		},
-	});
-}
-
-export function useCanHardDelete(id: string) {
-	return useQuery({
-		queryKey: ["users", id, "can-hard-delete"],
-		queryFn: () => checkCanHardDelete(id),
-		enabled: !!id,
-	});
+export function useResetUserPassword() {
+	return useUserMutation(({ id, password }: { id: string; password: string }) =>
+		request<User>(
+			`/users/${id}/reset-password`,
+			"Error al restablecer la contraseña",
+			{ method: "POST", body: JSON.stringify({ password }) },
+		),
+	);
 }

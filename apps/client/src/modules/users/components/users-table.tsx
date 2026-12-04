@@ -1,6 +1,10 @@
-import { IconEdit, IconTrash, IconUserCheck } from "@tabler/icons-react";
-import type { VariantProps } from "class-variance-authority";
-import { Badge, type badgeVariants } from "@/components/ui/badge";
+import {
+	IconEdit,
+	IconKey,
+	IconRefresh,
+	IconUserOff,
+} from "@tabler/icons-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -13,171 +17,209 @@ import {
 } from "@/components/ui/table";
 import type { User } from "../types/api.js";
 
-const statusVariants: Record<
-	string,
-	VariantProps<typeof badgeVariants>["variant"]
-> = {
-	ACTIVE: "default",
-	INACTIVE: "destructive",
-};
-
-const statusLabels: Record<string, string> = {
-	ACTIVE: "Activo",
-	INACTIVE: "Inactivo",
-};
-
-function formatDate(dateString: string): string {
-	return new Date(dateString).toLocaleDateString("es-ES", {
-		year: "numeric",
-		month: "short",
-		day: "numeric",
-	});
+/** An action whose callback is missing (no permission) is not rendered. */
+interface UserActionsProps {
+	onEdit?: (user: User) => void;
+	onDeactivate?: (user: User) => void;
+	onReactivate?: (user: User) => void;
+	onResetPassword?: (user: User) => void;
 }
 
-interface UsersTableProps {
+interface UsersTableProps extends UserActionsProps {
 	users: User[];
-	onEdit: (user: User) => void;
-	onDeactivate: (user: User) => void;
-	onReactivate: (user: User) => void;
-	onHardDelete: (user: User) => void;
+	/** The signed-in user cannot deactivate themselves, so that button is hidden. */
+	currentUserId?: string;
 	isLoading?: boolean;
+}
+
+const COL_COUNT = 6;
+const EMPTY_MESSAGE = "No se encontraron usuarios.";
+
+function StatusBadge({ user }: { user: User }) {
+	const isActive = user.status === "ACTIVE";
+	return (
+		<Badge variant={isActive ? "default" : "destructive"}>
+			{isActive ? "Activo" : "Inactivo"}
+		</Badge>
+	);
+}
+
+function UserActions({
+	user,
+	currentUserId,
+	onEdit,
+	onDeactivate,
+	onReactivate,
+	onResetPassword,
+}: UserActionsProps & { user: User; currentUserId?: string }) {
+	const isActive = user.status === "ACTIVE";
+	return (
+		<div className="flex flex-wrap gap-2">
+			{onEdit ? (
+				<Button
+					variant="default"
+					size="sm"
+					className="cursor-pointer bg-blue-700 text-white hover:bg-blue-800"
+					onClick={() => onEdit(user)}
+				>
+					<IconEdit className="h-4 w-4" />
+					Editar
+				</Button>
+			) : null}
+			{onResetPassword ? (
+				<Button
+					variant="outline"
+					size="sm"
+					className="cursor-pointer"
+					onClick={() => onResetPassword(user)}
+				>
+					<IconKey className="h-4 w-4" />
+					Restablecer contraseña
+				</Button>
+			) : null}
+			{isActive && onDeactivate && user.id !== currentUserId ? (
+				<Button
+					variant="default"
+					size="sm"
+					className="cursor-pointer bg-red-700 text-white hover:bg-red-800"
+					onClick={() => onDeactivate(user)}
+				>
+					<IconUserOff className="h-4 w-4" />
+					Desactivar
+				</Button>
+			) : null}
+			{!isActive && onReactivate ? (
+				<Button
+					variant="default"
+					size="sm"
+					className="cursor-pointer bg-green-700 text-white hover:bg-green-800"
+					onClick={() => onReactivate(user)}
+				>
+					<IconRefresh className="h-4 w-4" />
+					Reactivar
+				</Button>
+			) : null}
+		</div>
+	);
 }
 
 export function UsersTable({
 	users,
-	onEdit,
-	onDeactivate,
-	onReactivate,
-	onHardDelete,
 	isLoading,
+	currentUserId,
+	...actions
 }: UsersTableProps) {
-	if (isLoading) {
-		return (
-			<div className="rounded-md border">
+	const isEmpty = !isLoading && users.length === 0;
+
+	return (
+		<>
+			<div className="hidden overflow-x-auto rounded-md border md:block">
 				<Table>
 					<TableHeader>
 						<TableRow>
 							<TableHead>Nombre</TableHead>
+							<TableHead>Usuario</TableHead>
 							<TableHead>Correo</TableHead>
 							<TableHead>Rol</TableHead>
 							<TableHead>Estado</TableHead>
-							<TableHead>Fecha de creación</TableHead>
-							<TableHead className="w-[160px]">Acciones</TableHead>
+							<TableHead className="w-[320px]">Acciones</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{Array.from({ length: 6 }).map(() => (
-							<TableRow key={crypto.randomUUID()}>
-								<TableCell className="font-medium">
-									<Skeleton className="h-4 w-32" />
-								</TableCell>
-								<TableCell>
-									<Skeleton className="h-4 w-40" />
-								</TableCell>
-								<TableCell>
-									<Skeleton className="h-4 w-28" />
-								</TableCell>
-								<TableCell>
-									<Skeleton className="h-4 w-16" />
-								</TableCell>
-								<TableCell>
-									<Skeleton className="h-4 w-24" />
-								</TableCell>
-								<TableCell>
-									<div className="flex items-center gap-1">
-										<Skeleton className="size-8 rounded-md" />
-										<Skeleton className="size-8 rounded-md" />
-									</div>
+						{isLoading
+							? Array.from({ length: 5 }).map((_, index) => (
+									// biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows
+									<TableRow key={index}>
+										{Array.from({ length: COL_COUNT }).map((__, cellIndex) => (
+											// biome-ignore lint/suspicious/noArrayIndexKey: skeleton cells
+											<TableCell key={cellIndex}>
+												<Skeleton className="h-4 w-full" />
+											</TableCell>
+										))}
+									</TableRow>
+								))
+							: null}
+						{isEmpty ? (
+							<TableRow>
+								<TableCell
+									colSpan={COL_COUNT}
+									className="py-8 text-center text-muted-foreground"
+								>
+									{EMPTY_MESSAGE}
 								</TableCell>
 							</TableRow>
-						))}
+						) : null}
+						{isLoading
+							? null
+							: users.map((user) => (
+									<TableRow key={user.id}>
+										<TableCell className="font-medium">
+											{user.fullName}
+										</TableCell>
+										<TableCell className="font-mono text-sm">
+											{user.username}
+										</TableCell>
+										<TableCell>{user.email ?? "—"}</TableCell>
+										<TableCell>{user.role.name}</TableCell>
+										<TableCell>
+											<StatusBadge user={user} />
+										</TableCell>
+										<TableCell>
+											<UserActions
+												user={user}
+												currentUserId={currentUserId}
+												{...actions}
+											/>
+										</TableCell>
+									</TableRow>
+								))}
 					</TableBody>
 				</Table>
 			</div>
-		);
-	}
 
-	if (users.length === 0) {
-		return (
-			<div className="flex items-center justify-center py-8">
-				<p className="text-muted-foreground">No hay usuarios para mostrar</p>
-			</div>
-		);
-	}
-
-	return (
-		<div className="rounded-md border">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Nombre</TableHead>
-						<TableHead>Correo</TableHead>
-						<TableHead>Rol</TableHead>
-						<TableHead>Estado</TableHead>
-						<TableHead>Fecha de creación</TableHead>
-						<TableHead className="w-[160px]">Acciones</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{users.map((user) => (
-						<TableRow key={user.id}>
-							<TableCell className="font-medium">{user.fullName}</TableCell>
-							<TableCell>{user.email}</TableCell>
-							<TableCell>{user.role.name}</TableCell>
-							<TableCell>
-								<Badge variant={statusVariants[user.status]}>
-									{statusLabels[user.status]}
-								</Badge>
-							</TableCell>
-							<TableCell>{formatDate(user.createdAt)}</TableCell>
-							<TableCell>
-								<div className="flex items-center gap-1">
-									<Button
-										variant="ghost"
-										size="icon"
-										onClick={() => onEdit(user)}
-										title="Editar"
-									>
-										<IconEdit className="size-4" />
-									</Button>
-									{user.status === "ACTIVE" && user.role.slug !== "ADMIN" && (
-										<Button
-											variant="ghost"
-											size="sm"
-											className="cursor-pointer text-destructive hover:text-destructive"
-											onClick={() => onDeactivate(user)}
-											title="Eliminar"
-										>
-											<IconTrash className="size-4 text-destructive" />
-											Eliminar
-										</Button>
-									)}
-									{user.status === "INACTIVE" && (
-										<>
-											<Button
-												variant="ghost"
-												size="icon"
-												onClick={() => onReactivate(user)}
-												title="Reactivar"
-											>
-												<IconUserCheck className="size-4" />
-											</Button>
-											<Button
-												variant="ghost"
-												size="icon"
-												onClick={() => onHardDelete(user)}
-												title="Eliminar permanentemente"
-											>
-												<IconTrash className="size-4 text-destructive" />
-											</Button>
-										</>
-									)}
+			<div className="space-y-3 md:hidden">
+				{isLoading
+					? Array.from({ length: 3 }).map((_, index) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: skeleton cards
+							<Skeleton key={index} className="h-32 w-full rounded-md" />
+						))
+					: null}
+				{isEmpty ? (
+					<p className="rounded-md border py-8 text-center text-muted-foreground">
+						{EMPTY_MESSAGE}
+					</p>
+				) : null}
+				{isLoading
+					? null
+					: users.map((user) => (
+							<div key={user.id} className="space-y-3 rounded-md border p-4">
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0">
+										<p className="font-medium break-words">{user.fullName}</p>
+										<p className="text-sm text-muted-foreground">
+											{user.role.name}
+										</p>
+									</div>
+									<StatusBadge user={user} />
 								</div>
-							</TableCell>
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</div>
+								<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+									<dt className="text-muted-foreground">Usuario</dt>
+									<dd className="font-mono break-all">{user.username}</dd>
+									{user.email ? (
+										<>
+											<dt className="text-muted-foreground">Correo</dt>
+											<dd className="break-all">{user.email}</dd>
+										</>
+									) : null}
+								</dl>
+								<UserActions
+									user={user}
+									currentUserId={currentUserId}
+									{...actions}
+								/>
+							</div>
+						))}
+			</div>
+		</>
 	);
 }

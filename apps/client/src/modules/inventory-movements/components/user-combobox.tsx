@@ -40,7 +40,7 @@ export function UserCombobox({
 
 	const { data: fetchedData, isFetching } = useUsers({
 		search: debouncedSearch || undefined,
-		status: "ACTIVE",
+		status: "true",
 		limit: 50,
 		page: 1,
 	});

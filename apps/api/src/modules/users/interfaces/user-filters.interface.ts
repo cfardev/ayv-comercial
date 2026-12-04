@@ -1,14 +1,11 @@
-import type {
-	UserRole,
-	UserStatus,
-} from "../../../../generated/prisma/client.js";
+import type { UserRole } from "../../../../generated/prisma/client.js";
 
 export interface UserFilters {
 	search?: string;
-	status?: UserStatus | "ALL";
 	role?: UserRole;
-	page: number;
-	limit: number;
+	status?: "true" | "false" | "ALL";
+	page?: number;
+	limit?: number;
 }
 
 export interface PaginatedResult<T> {

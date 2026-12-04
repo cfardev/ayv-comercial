@@ -33,9 +33,6 @@ const MATRIX: [string, UserRole[]][] = [
 	["reports:read", [ADMIN]],
 ];
 
-// TODO(T-005): drop once the user hard-delete endpoint is removed.
-const LEGACY_ADMIN_ONLY = ["users:delete"];
-
 /** "users:read/create" -> ["users:read", "users:create"] */
 function expandRow(row: string): string[] {
 	const [resource, actions] = row.split(":");
@@ -43,10 +40,9 @@ function expandRow(row: string): string[] {
 }
 
 function expectedFor(role: UserRole): string[] {
-	const fromMatrix = MATRIX.filter(([, roles]) => roles.includes(role)).flatMap(
-		([row]) => expandRow(row),
+	return MATRIX.filter(([, roles]) => roles.includes(role)).flatMap(([row]) =>
+		expandRow(row),
 	);
-	return role === ADMIN ? [...fromMatrix, ...LEGACY_ADMIN_ONLY] : fromMatrix;
 }
 
 describe("role permissions matrix (02-roles-permissions.md)", () => {

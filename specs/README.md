@@ -31,19 +31,19 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-002](tickets/T-002-rebaseline-schema.md) | Rehacer schema + migración inicial + seed | 0 | T-001 | no | done |
 | [T-003](tickets/T-003-roles-permissions-navigation.md) | Permisos de 4 roles, costos y menú | 0 | T-002 | no | done |
 | [T-004](tickets/T-004-auth-username-login.md) | Login con nombre de usuario | 1 | T-003 | sí | done |
-| [T-005](tickets/T-005-users-management.md) | Gestión de usuarios | 1 | T-004 | sí | in-progress |
+| [T-005](tickets/T-005-users-management.md) | Gestión de usuarios | 1 | T-004 | sí | done |
 | [T-006](tickets/T-006-customers.md) | Gestión de clientes | 1 | T-003 | sí | done |
 | [T-007](tickets/T-007-suppliers.md) | Gestión de proveedores | 1 | T-003 | sí | done |
 | [T-008](tickets/T-008-products.md) | Gestión de productos | 1 | T-003 | sí | done |
 | [T-009](tickets/T-009-stock-query.md) | Consulta de existencias | 1 | T-008 | sí | done |
-| [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | todo |
+| [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | in-progress |
 | [T-011](tickets/T-011-sales-api.md) | API de ventas | 2 | T-006, T-009, T-010 | sí | todo |
 | [T-012](tickets/T-012-discount-authorization.md) | Autorización de descuentos | 2 | T-011 | sí | todo |
 | [T-013](tickets/T-013-sales-ui.md) | UI de ventas | 2 | T-011 | sí | todo |
 | [T-014](tickets/T-014-invoicing-api.md) | API de facturación | 2 | T-011 | sí | todo |
 | [T-015](tickets/T-015-invoicing-ui-print.md) | UI de facturación e impresión | 2 | T-014 | sí | todo |
 | [T-016](tickets/T-016-inventory-movements.md) | Kardex de movimientos | 3 | T-010, T-011 | sí | todo |
-| [T-017](tickets/T-017-low-stock-alerts.md) | Alertas de bajo inventario | 3 | T-009 | sí | todo |
+| [T-017](tickets/T-017-low-stock-alerts.md) | Alertas de bajo inventario | 3 | T-009 | sí | in-progress |
 | [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | todo |
 | [T-019](tickets/T-019-reports-ui-export.md) | UI de reportes y exportación | 3 | T-018 | sí | todo |
 | [T-020](tickets/T-020-api-docs.md) | Documentación de la API | 4 | T-012, T-014, T-016, T-017, T-018 | sí | todo |

@@ -1,9 +1,9 @@
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -13,51 +13,63 @@ import {
 } from "@/components/ui/select";
 import { useDebounce } from "@/hooks/use-debounce.js";
 import { usePaginationState } from "@/hooks/use-pagination-state";
-import type { UserRole } from "@/lib/user-roles.js";
-import { USER_ROLE_OPTIONS } from "@/lib/user-roles.js";
+import { useAuth } from "@/lib/auth-context.js";
+import { PERMISSION_KEYS } from "@/lib/permission-keys.js";
+import { USER_ROLE_OPTIONS, type UserRole } from "@/lib/user-roles.js";
 import { ConfirmDialog } from "@/modules/users/components/confirm-dialog.js";
+import { ResetPasswordDialog } from "@/modules/users/components/reset-password-dialog.js";
 import { UserFormDialog } from "@/modules/users/components/user-form-dialog.js";
 import { UsersTable } from "@/modules/users/components/users-table.js";
 import {
 	useCreateUser,
 	useDeactivateUser,
-	useHardDeleteUser,
 	useReactivateUser,
+	useResetUserPassword,
 	useUpdateUser,
 	useUsers,
 } from "@/modules/users/hooks/use-users.js";
-import type { User, UserStatus } from "@/modules/users/types/api.js";
-import type {
-	CreateUserForm,
-	UpdateUserForm,
+import type { User } from "@/modules/users/types/api.js";
+import {
+	toUserPayload,
+	type UserFormValues,
 } from "@/modules/users/types/schema.js";
 
-const statusOptions: { value: UserStatus | "ALL"; label: string }[] = [
+type StatusFilter = "true" | "false" | "ALL";
+type RoleFilter = "ALL" | UserRole;
+
+const statusOptions: { value: StatusFilter; label: string }[] = [
+	{ value: "true", label: "Activos" },
+	{ value: "false", label: "Inactivos" },
 	{ value: "ALL", label: "Todos" },
-	{ value: "ACTIVE", label: "Activos" },
-	{ value: "INACTIVE", label: "Inactivos" },
 ];
 
+const DEBOUNCE_DELAY = 300;
+
 export function UsersPage() {
+	const { can, user: currentUser } = useAuth();
 	const [search, setSearch] = useState("");
-	const debouncedSearch = useDebounce(search, 300);
-	const [status, setStatus] = useState<UserStatus | "ALL">("ACTIVE");
-	const [roleFilter, setRoleFilter] = useState<UserRole | "ALL">("ALL");
+	const debouncedSearch = useDebounce(search, DEBOUNCE_DELAY);
+	const [status, setStatus] = useState<StatusFilter>("true");
+	const [role, setRole] = useState<RoleFilter>("ALL");
 	const { page, setPage, pageSize, setPageSize, resetPage } =
 		usePaginationState();
 
-	const [formOpen, setFormOpen] = useState(false);
-	const [editingUser, setEditingUser] = useState<User | null>(null);
+	const [form, setForm] = useState<{ open: boolean; user: User | null }>({
+		open: false,
+		user: null,
+	});
+	const [formError, setFormError] = useState<string | null>(null);
 	const [confirmDialog, setConfirmDialog] = useState<{
-		open: boolean;
-		user: User | null;
-		action: "deactivate" | "reactivate" | "hardDelete" | null;
-	}>({ open: false, user: null, action: null });
+		user: User;
+		action: "deactivate" | "reactivate";
+	} | null>(null);
+	const [resetUser, setResetUser] = useState<User | null>(null);
+	const [resetError, setResetError] = useState<string | null>(null);
 
-	const { data: usersData, isLoading: usersLoading } = useUsers({
+	const { data: usersData, isLoading } = useUsers({
 		search: debouncedSearch || undefined,
+		role: role !== "ALL" ? role : undefined,
 		status,
-		role: roleFilter !== "ALL" ? roleFilter : undefined,
 		page,
 		limit: pageSize,
 	});
@@ -66,155 +78,185 @@ export function UsersPage() {
 	const updateUser = useUpdateUser();
 	const deactivateUser = useDeactivateUser();
 	const reactivateUser = useReactivateUser();
-	const hardDeleteUser = useHardDeleteUser();
+	const resetPassword = useResetUserPassword();
 
-	function handleEdit(user: User) {
-		setEditingUser(user);
-		setFormOpen(true);
+	function openForm(user: User | null) {
+		setFormError(null);
+		setForm({ open: true, user });
 	}
 
-	function handleCreate() {
-		setEditingUser(null);
-		setFormOpen(true);
+	function closeForm() {
+		setForm({ open: false, user: null });
 	}
 
-	function handleDeactivate(user: User) {
-		setConfirmDialog({ open: true, user, action: "deactivate" });
-	}
-
-	function handleReactivate(user: User) {
-		setConfirmDialog({ open: true, user, action: "reactivate" });
-	}
-
-	function handleHardDelete(user: User) {
-		setConfirmDialog({ open: true, user, action: "hardDelete" });
-	}
-
-	function handleConfirmAction() {
-		if (!confirmDialog.user || !confirmDialog.action) return;
-
-		if (confirmDialog.action === "deactivate") {
-			deactivateUser.mutate(confirmDialog.user.id, {
-				onSuccess: () =>
-					setConfirmDialog({ open: false, user: null, action: null }),
-			});
-		} else if (confirmDialog.action === "reactivate") {
-			reactivateUser.mutate(confirmDialog.user.id, {
-				onSuccess: () =>
-					setConfirmDialog({ open: false, user: null, action: null }),
-			});
-		} else if (confirmDialog.action === "hardDelete") {
-			hardDeleteUser.mutate(confirmDialog.user.id, {
-				onSuccess: () =>
-					setConfirmDialog({ open: false, user: null, action: null }),
-			});
-		}
-	}
-
-	function handleFormSubmit(data: CreateUserForm | UpdateUserForm) {
-		if (editingUser) {
-			updateUser.mutate(
-				{ id: editingUser.id, data: data as UpdateUserForm },
-				{
-					onSuccess: () => {
-						setFormOpen(false);
-						setEditingUser(null);
-					},
-				},
-			);
+	function handleFormSubmit(values: UserFormValues) {
+		setFormError(null);
+		const { password, ...data } = toUserPayload(values);
+		const options = {
+			onSuccess: closeForm,
+			onError: (error: Error) => setFormError(error.message),
+		};
+		if (form.user) {
+			updateUser.mutate({ id: form.user.id, data }, options);
 		} else {
-			createUser.mutate(data as CreateUserForm, {
-				onSuccess: () => {
-					setFormOpen(false);
-				},
-			});
+			createUser.mutate({ ...data, password }, options);
 		}
 	}
+
+	function handleConfirm() {
+		if (!confirmDialog) return;
+		const mutation =
+			confirmDialog.action === "deactivate" ? deactivateUser : reactivateUser;
+		mutation.mutate(confirmDialog.user.id, {
+			onSuccess: () => setConfirmDialog(null),
+			onError: (error) => {
+				setConfirmDialog(null);
+				toast.error(error.message);
+			},
+		});
+	}
+
+	function openResetPassword(user: User) {
+		setResetError(null);
+		setResetUser(user);
+	}
+
+	function handleResetPassword(password: string) {
+		if (!resetUser) return;
+		setResetError(null);
+		resetPassword.mutate(
+			{ id: resetUser.id, password },
+			{
+				onSuccess: () => {
+					toast.success(`Contraseña de ${resetUser.fullName} restablecida`);
+					setResetUser(null);
+				},
+				onError: (error) => setResetError(error.message),
+			},
+		);
+	}
+
+	const confirmProps =
+		confirmDialog?.action === "deactivate"
+			? {
+					title: "Desactivar usuario",
+					description: `¿Desactivar a ${confirmDialog.user.fullName}? Perderá el acceso al sistema hasta que se reactive.`,
+					confirmLabel: "Desactivar",
+					variant: "destructive" as const,
+				}
+			: {
+					title: "Reactivar usuario",
+					description: `¿Reactivar a ${confirmDialog?.user.fullName}? Recuperará el acceso al sistema.`,
+					confirmLabel: "Reactivar",
+					variant: "default" as const,
+				};
 
 	return (
-		<div className="space-y-6">
-			<div className="flex items-center justify-between">
+		<div className="space-y-4">
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h1 className="text-3xl font-bold tracking-tight">
-						Gestión de usuarios
-					</h1>
-					<p className="text-muted-foreground">
-						Administra los usuarios del sistema
+					<h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
+					<p className="text-sm text-muted-foreground">
+						Gestiona quién accede al sistema y con qué rol.
 					</p>
 				</div>
-				<Button onClick={handleCreate}>
-					<IconPlus className="size-4" />
-					Nuevo usuario
-				</Button>
+				{can(PERMISSION_KEYS.USERS_CREATE) ? (
+					<Button className="cursor-pointer" onClick={() => openForm(null)}>
+						<IconPlus className="mr-2 h-4 w-4" />
+						Nuevo usuario
+					</Button>
+				) : null}
 			</div>
 
-			<div className="flex flex-wrap items-center gap-4">
-				<div className="relative flex-1 min-w-[200px]">
-					<IconSearch className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+			<div className="flex flex-wrap gap-3">
+				<div className="relative w-full sm:min-w-[200px] sm:flex-1">
+					<IconSearch className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
-						placeholder="Buscar por nombre, correo o usuario..."
+						placeholder="Nombre o usuario"
+						aria-label="Buscar usuarios"
 						value={search}
-						onChange={(e) => {
-							setSearch(e.target.value);
+						onChange={(event) => {
+							setSearch(event.target.value);
 							resetPage();
 						}}
 						className="pl-9"
 					/>
 				</div>
-
-				<div className="flex items-center gap-2">
-					<Label className="sr-only">Estado</Label>
-					<Select
-						value={status}
-						onValueChange={(value) => {
-							setStatus(value as UserStatus | "ALL");
-							resetPage();
-						}}
+				<Select
+					value={role}
+					onValueChange={(value) => {
+						setRole(value as RoleFilter);
+						resetPage();
+					}}
+				>
+					<SelectTrigger
+						className="w-[calc(50%-0.375rem)] cursor-pointer sm:w-[220px]"
+						aria-label="Rol"
 					>
-						<SelectTrigger className="w-[150px]">
-							<SelectValue placeholder="Estado" />
-						</SelectTrigger>
-						<SelectContent>
-							{statusOptions.map((opt) => (
-								<SelectItem key={opt.value} value={opt.value}>
-									{opt.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-
-				<div className="flex items-center gap-2">
-					<Label className="sr-only">Rol</Label>
-					<Select
-						value={roleFilter}
-						onValueChange={(value) => {
-							setRoleFilter(value as UserRole | "ALL");
-							resetPage();
-						}}
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="ALL" className="cursor-pointer">
+							Todos los roles
+						</SelectItem>
+						{USER_ROLE_OPTIONS.map((option) => (
+							<SelectItem
+								key={option.value}
+								value={option.value}
+								className="cursor-pointer"
+							>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Select
+					value={status}
+					onValueChange={(value) => {
+						setStatus(value as StatusFilter);
+						resetPage();
+					}}
+				>
+					<SelectTrigger
+						className="w-[calc(50%-0.375rem)] cursor-pointer sm:w-[140px]"
+						aria-label="Estado"
 					>
-						<SelectTrigger className="w-[200px]">
-							<SelectValue placeholder="Todos los roles" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="ALL">Todos los roles</SelectItem>
-							{USER_ROLE_OPTIONS.map((opt) => (
-								<SelectItem key={opt.value} value={opt.value}>
-									{opt.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{statusOptions.map((option) => (
+							<SelectItem
+								key={option.value}
+								value={option.value}
+								className="cursor-pointer"
+							>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			</div>
 
 			<UsersTable
 				users={usersData?.data ?? []}
-				onEdit={handleEdit}
-				onDeactivate={handleDeactivate}
-				onReactivate={handleReactivate}
-				onHardDelete={handleHardDelete}
-				isLoading={usersLoading}
+				isLoading={isLoading}
+				currentUserId={currentUser?.id}
+				onEdit={can(PERMISSION_KEYS.USERS_UPDATE) ? openForm : undefined}
+				onResetPassword={
+					can(PERMISSION_KEYS.USERS_RESET_PASSWORD)
+						? openResetPassword
+						: undefined
+				}
+				onDeactivate={
+					can(PERMISSION_KEYS.USERS_DEACTIVATE)
+						? (user) => setConfirmDialog({ user, action: "deactivate" })
+						: undefined
+				}
+				onReactivate={
+					can(PERMISSION_KEYS.USERS_REACTIVATE)
+						? (user) => setConfirmDialog({ user, action: "reactivate" })
+						: undefined
+				}
 			/>
 
 			<DataTablePagination
@@ -228,53 +270,38 @@ export function UsersPage() {
 			/>
 
 			<UserFormDialog
-				open={formOpen}
-				onOpenChange={setFormOpen}
-				user={editingUser}
+				open={form.open}
+				onOpenChange={(open) => {
+					if (!open) closeForm();
+				}}
+				user={form.user}
 				onSubmit={handleFormSubmit}
+				errorMessage={formError}
 				isLoading={createUser.isPending || updateUser.isPending}
 			/>
 
-			{confirmDialog.user && confirmDialog.action && (
-				<ConfirmDialog
-					open={confirmDialog.open}
-					onOpenChange={(open) => setConfirmDialog({ ...confirmDialog, open })}
-					title={
-						confirmDialog.action === "deactivate"
-							? "Eliminar usuario"
-							: confirmDialog.action === "reactivate"
-								? "Reactivar usuario"
-								: "Eliminar usuario"
-					}
-					description={
-						confirmDialog.action === "deactivate"
-							? `¿Estás seguro de que deseas eliminar a ${confirmDialog.user.fullName}? El usuario perderá acceso al sistema.`
-							: confirmDialog.action === "reactivate"
-								? `¿Estás seguro de que deseas reactivar a ${confirmDialog.user.fullName}? El usuario recuperará acceso al sistema.`
-								: `¿Estás seguro de que deseas eliminar permanentemente a ${confirmDialog.user.fullName}? Esta acción no se puede deshacer.`
-					}
-					confirmLabel={
-						confirmDialog.action === "deactivate"
-							? "Eliminar"
-							: confirmDialog.action === "reactivate"
-								? "Reactivar"
-								: "Eliminar"
-					}
-					onConfirm={handleConfirmAction}
-					isLoading={
-						deactivateUser.isPending ||
-						reactivateUser.isPending ||
-						hardDeleteUser.isPending
-					}
-					variant={
-						confirmDialog.action === "hardDelete"
-							? "destructive"
-							: confirmDialog.action === "deactivate"
-								? "destructive"
-								: "default"
-					}
-				/>
-			)}
+			<ResetPasswordDialog
+				user={resetUser}
+				onOpenChange={(open) => {
+					if (!open) setResetUser(null);
+				}}
+				onSubmit={handleResetPassword}
+				errorMessage={resetError}
+				isLoading={resetPassword.isPending}
+			/>
+
+			<ConfirmDialog
+				open={!!confirmDialog}
+				onOpenChange={(open) => {
+					if (!open) setConfirmDialog(null);
+				}}
+				title={confirmProps.title}
+				description={confirmProps.description}
+				confirmLabel={confirmProps.confirmLabel}
+				onConfirm={handleConfirm}
+				isLoading={deactivateUser.isPending || reactivateUser.isPending}
+				variant={confirmProps.variant}
+			/>
 		</div>
 	);
 }

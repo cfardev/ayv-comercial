@@ -1,30 +1,41 @@
-import { IsEnum, IsOptional, IsString } from "class-validator";
+import { Type } from "class-transformer";
+import {
+	IsEnum,
+	IsIn,
+	IsInt,
+	IsOptional,
+	IsString,
+	Max,
+	MaxLength,
+	Min,
+} from "class-validator";
 import { UserRole } from "../../../../generated/prisma/client.js";
-
-export enum UserStatusFilter {
-	ACTIVE = "ACTIVE",
-	INACTIVE = "INACTIVE",
-	ALL = "ALL",
-}
+import { ROLE_MESSAGE } from "./create-user.dto.js";
 
 export class ListUsersDto {
 	@IsOptional()
 	@IsString()
+	@MaxLength(200)
 	search?: string;
 
 	@IsOptional()
-	@IsEnum(UserStatusFilter)
-	status?: UserStatusFilter;
-
-	@IsOptional()
-	@IsEnum(UserRole)
+	@IsEnum(UserRole, { message: ROLE_MESSAGE })
 	role?: UserRole;
 
 	@IsOptional()
-	@IsString()
-	page?: string;
+	@IsIn(["true", "false", "ALL"])
+	status?: "true" | "false" | "ALL";
 
 	@IsOptional()
-	@IsString()
-	limit?: string;
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	page?: number;
+
+	@IsOptional()
+	@Type(() => Number)
+	@IsInt()
+	@Min(1)
+	@Max(100)
+	limit?: number;
 }

@@ -9,8 +9,6 @@ export const PERMISSION_KEYS = {
 	USERS_DEACTIVATE: "users:deactivate",
 	USERS_REACTIVATE: "users:reactivate",
 	USERS_RESET_PASSWORD: "users:reset-password",
-	// TODO(T-005): remove together with the user hard-delete endpoint (not in the matrix).
-	USERS_DELETE: "users:delete",
 	CUSTOMERS_READ: "customers:read",
 	CUSTOMERS_CREATE: "customers:create",
 	CUSTOMERS_UPDATE: "customers:update",
