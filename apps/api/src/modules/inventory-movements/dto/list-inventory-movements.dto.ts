@@ -1,5 +1,6 @@
 import {
 	IsBooleanString,
+	IsDateString,
 	IsIn,
 	IsNumberString,
 	IsOptional,
@@ -18,16 +19,20 @@ export class ListInventoryMovementsDto {
 	movementType?: string;
 
 	@IsOptional()
-	@IsString()
+	@IsDateString({}, { message: "La fecha inicial no es válida." })
 	startDate?: string;
 
 	@IsOptional()
-	@IsString()
+	@IsDateString({}, { message: "La fecha final no es válida." })
 	endDate?: string;
 
 	@IsOptional()
 	@IsString()
 	productId?: string;
+
+	@IsOptional()
+	@IsString()
+	warehouseId?: string;
 
 	@IsOptional()
 	@IsString()

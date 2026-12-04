@@ -3,6 +3,7 @@ import {
 	IconArrowsSort,
 	IconArrowUp,
 } from "@tabler/icons-react";
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +15,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { InventoryMovement, MovementType } from "../types/api.js";
+import type { InventoryMovement, ReferenceType } from "../types/api.js";
+import {
+	formatMovementDate,
+	MOVEMENT_TYPE_LABELS,
+	REFERENCE_TYPE_LABELS,
+	referencePath,
+} from "../utils/movement-labels.js";
 
 interface MovementsTableProps {
 	items: InventoryMovement[];
@@ -22,26 +29,8 @@ interface MovementsTableProps {
 	sortBy?: string;
 	sortOrder?: "asc" | "desc";
 	onSort?: (column: string) => void;
-	onRowClick?: (movement: InventoryMovement) => void;
-}
-
-const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
-	ENTRY: "Entrada",
-	EXIT: "Salida",
-	ADJUSTMENT: "Ajuste",
-};
-
-const MOVEMENT_TYPE_VARIANTS: Record<
-	MovementType,
-	"default" | "destructive" | "secondary"
-> = {
-	ENTRY: "default",
-	EXIT: "destructive",
-	ADJUSTMENT: "secondary",
-};
-
-function formatDateTime(value: string): string {
-	return new Date(value).toLocaleString("es-AR");
+	/** Whether the user may open the entry or sale screen; otherwise the reference is plain text. */
+	canOpenReference: (type: ReferenceType) => boolean;
 }
 
 interface SortableHeadProps {
@@ -86,10 +75,41 @@ function SortableHead({
 	);
 }
 
-function MovementTypeChip({ type }: { type: MovementType }) {
-	const label = MOVEMENT_TYPE_LABELS[type];
-	const variant = MOVEMENT_TYPE_VARIANTS[type];
-	return <Badge variant={variant}>{label}</Badge>;
+function MovementTypeChip({ movement }: { movement: InventoryMovement }) {
+	return (
+		<Badge variant={movement.type === "ENTRY" ? "default" : "destructive"}>
+			{MOVEMENT_TYPE_LABELS[movement.type]}
+		</Badge>
+	);
+}
+
+function Reference({
+	movement,
+	canOpen,
+}: {
+	movement: InventoryMovement;
+	canOpen: boolean;
+}) {
+	const label = `${REFERENCE_TYPE_LABELS[movement.referenceType]} #${movement.referenceId.slice(-8)}`;
+	if (!canOpen) {
+		return <span className="text-muted-foreground text-sm">{label}</span>;
+	}
+	return (
+		<Link
+			to={referencePath(movement)}
+			className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+		>
+			{label}
+		</Link>
+	);
+}
+
+function QuantityChange({ movement }: { movement: InventoryMovement }) {
+	return (
+		<span className="tabular-nums">
+			{movement.previousQuantity} → {movement.newQuantity}
+		</span>
+	);
 }
 
 export function MovementsTable({
@@ -98,166 +118,112 @@ export function MovementsTable({
 	sortBy,
 	sortOrder,
 	onSort,
-	onRowClick,
+	canOpenReference,
 }: MovementsTableProps) {
-	const colCount = 8;
-
 	if (isLoading) {
 		return (
-			<div className="overflow-x-auto rounded-md border">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Fecha</TableHead>
-							<TableHead>Tipo</TableHead>
-							<TableHead>Producto</TableHead>
-							<TableHead>Proveedor</TableHead>
-							<TableHead className="text-right">Cantidad</TableHead>
-							<TableHead>Documento ref.</TableHead>
-							<TableHead>Responsable</TableHead>
-							<TableHead>Acciones</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{Array.from({ length: 5 }).map((_, i) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows
-							<TableRow key={i}>
-								{Array.from({ length: colCount }).map((__, j) => (
-									// biome-ignore lint/suspicious/noArrayIndexKey: skeleton cells
-									<TableCell key={j}>
-										<Skeleton className="h-4 w-full" />
-									</TableCell>
-								))}
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
+			<div className="flex flex-col gap-2">
+				{["sk-1", "sk-2", "sk-3"].map((key) => (
+					<Skeleton key={key} className="h-16 w-full" />
+				))}
 			</div>
 		);
 	}
 
 	if (items.length === 0) {
 		return (
-			<div className="overflow-x-auto rounded-md border">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Fecha</TableHead>
-							<TableHead>Tipo</TableHead>
-							<TableHead>Producto</TableHead>
-							<TableHead>Proveedor</TableHead>
-							<TableHead className="text-right">Cantidad</TableHead>
-							<TableHead>Documento ref.</TableHead>
-							<TableHead>Responsable</TableHead>
-							<TableHead>Acciones</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						<TableRow>
-							<TableCell
-								colSpan={colCount}
-								className="text-center text-muted-foreground py-8"
-							>
-								No se encontraron movimientos con los filtros seleccionados.
-							</TableCell>
-						</TableRow>
-					</TableBody>
-				</Table>
-			</div>
+			<p className="text-muted-foreground rounded-lg border py-10 text-center text-sm">
+				No se encontraron movimientos con los filtros seleccionados.
+			</p>
 		);
 	}
 
+	const sortProps = { sortBy, sortOrder, onSort };
+
 	return (
-		<div className="overflow-x-auto rounded-md border">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<SortableHead
-							label="Fecha"
-							column="createdAt"
-							sortBy={sortBy}
-							sortOrder={sortOrder}
-							onSort={onSort}
+		<>
+			<ul className="flex flex-col gap-3 md:hidden">
+				{items.map((item) => (
+					<li
+						key={item.id}
+						className="flex flex-col gap-1 rounded-lg border p-4 text-sm"
+					>
+						<span className="flex items-start justify-between gap-3">
+							<span className="font-semibold leading-tight">
+								{item.productName}
+							</span>
+							<MovementTypeChip movement={item} />
+						</span>
+						<span className="text-muted-foreground">
+							{item.warehouseName} · {item.productCode}
+						</span>
+						<span>
+							{item.quantity} u. · Existencias{" "}
+							<QuantityChange movement={item} />
+						</span>
+						<span className="text-muted-foreground text-xs">
+							{formatMovementDate(item.createdAt)} · {item.userFullName}
+						</span>
+						<Reference
+							movement={item}
+							canOpen={canOpenReference(item.referenceType)}
 						/>
-						<TableHead>Tipo</TableHead>
-						<SortableHead
-							label="Producto"
-							column="productName"
-							sortBy={sortBy}
-							sortOrder={sortOrder}
-							onSort={onSort}
-						/>
-						<TableHead>Proveedor</TableHead>
-						<SortableHead
-							label="Cantidad"
-							column="quantity"
-							sortBy={sortBy}
-							sortOrder={sortOrder}
-							onSort={onSort}
-							// className="text-right"
-						/>
-						<TableHead>Documento ref.</TableHead>
-						<TableHead>Responsable</TableHead>
-						<TableHead>Acciones</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{items.map((item) => (
-						<TableRow
-							key={item.id}
-							className={onRowClick ? "cursor-pointer hover:bg-muted/50" : ""}
-							onClick={() => onRowClick?.(item)}
-						>
-							<TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-								{formatDateTime(item.createdAt)}
-							</TableCell>
-							<TableCell>
-								<MovementTypeChip type={item.type} />
-							</TableCell>
-							<TableCell>
-								<div>
-									<p className="font-medium truncate max-w-[200px]">
+					</li>
+				))}
+			</ul>
+
+			<div className="hidden rounded-md border md:block">
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<SortableHead label="Fecha" column="createdAt" {...sortProps} />
+							<SortableHead
+								label="Producto"
+								column="productName"
+								{...sortProps}
+							/>
+							<TableHead>Bodega</TableHead>
+							<TableHead>Tipo</TableHead>
+							<SortableHead label="Cantidad" column="quantity" {...sortProps} />
+							<TableHead>Anterior → nuevo</TableHead>
+							<TableHead>Usuario</TableHead>
+							<TableHead>Referencia</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{items.map((item) => (
+							<TableRow key={item.id}>
+								<TableCell className="text-muted-foreground whitespace-nowrap text-sm">
+									{formatMovementDate(item.createdAt)}
+								</TableCell>
+								<TableCell>
+									<p className="max-w-[200px] truncate font-medium">
 										{item.productName}
 									</p>
-									<p className="text-xs text-muted-foreground font-mono">
+									<p className="text-muted-foreground font-mono text-xs">
 										{item.productCode}
 									</p>
-								</div>
-							</TableCell>
-							<TableCell className="text-muted-foreground truncate max-w-[160px]">
-								{item.supplierName ?? "—"}
-							</TableCell>
-							<TableCell className="text-right tabular-nums">
-								{item.quantity}
-							</TableCell>
-							<TableCell className="text-sm text-muted-foreground">
-								{item.referenceId ? (
-									<Badge variant="outline" className="font-mono text-xs">
-										{item.referenceId.slice(-8)}
-									</Badge>
-								) : (
-									"—"
-								)}
-							</TableCell>
-							<TableCell className="text-sm">{item.userFullName}</TableCell>
-							<TableCell>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									className="cursor-pointer"
-									onClick={(e) => {
-										e.stopPropagation();
-										onRowClick?.(item);
-									}}
-								>
-									Detalle
-								</Button>
-							</TableCell>
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</div>
+								</TableCell>
+								<TableCell>{item.warehouseName}</TableCell>
+								<TableCell>
+									<MovementTypeChip movement={item} />
+								</TableCell>
+								<TableCell className="tabular-nums">{item.quantity}</TableCell>
+								<TableCell>
+									<QuantityChange movement={item} />
+								</TableCell>
+								<TableCell className="text-sm">{item.userFullName}</TableCell>
+								<TableCell>
+									<Reference
+										movement={item}
+										canOpen={canOpenReference(item.referenceType)}
+									/>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
+		</>
 	);
 }

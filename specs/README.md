@@ -38,13 +38,13 @@ Prioridad cuando algo choca: `CLAUDE.md` / `AGENTS.md` > `specs/spec/*` > ticket
 | [T-009](tickets/T-009-stock-query.md) | Consulta de existencias | 1 | T-008 | sí | done |
 | [T-010](tickets/T-010-inventory-entries.md) | Entradas de mercancía e historial de costos | 1 | T-007, T-008, T-009 | sí | done |
 | [T-011](tickets/T-011-sales-api.md) | API de ventas | 2 | T-006, T-009, T-010 | sí | done |
-| [T-012](tickets/T-012-discount-authorization.md) | Autorización de descuentos | 2 | T-011 | sí | todo |
-| [T-013](tickets/T-013-sales-ui.md) | UI de ventas | 2 | T-011 | sí | todo |
-| [T-014](tickets/T-014-invoicing-api.md) | API de facturación | 2 | T-011 | sí | todo |
+| [T-012](tickets/T-012-discount-authorization.md) | Autorización de descuentos | 2 | T-011 | sí | in-progress |
+| [T-013](tickets/T-013-sales-ui.md) | UI de ventas | 2 | T-011 | sí | in-progress |
+| [T-014](tickets/T-014-invoicing-api.md) | API de facturación | 2 | T-011 | sí | in-progress |
 | [T-015](tickets/T-015-invoicing-ui-print.md) | UI de facturación e impresión | 2 | T-014 | sí | todo |
-| [T-016](tickets/T-016-inventory-movements.md) | Kardex de movimientos | 3 | T-010, T-011 | sí | todo |
+| [T-016](tickets/T-016-inventory-movements.md) | Kardex de movimientos | 3 | T-010, T-011 | sí | done |
 | [T-017](tickets/T-017-low-stock-alerts.md) | Alertas de bajo inventario | 3 | T-009 | sí | done |
-| [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | todo |
+| [T-018](tickets/T-018-reports-api.md) | API de reportes | 3 | T-010, T-011 | sí | in-progress |
 | [T-019](tickets/T-019-reports-ui-export.md) | UI de reportes y exportación | 3 | T-018 | sí | todo |
 | [T-020](tickets/T-020-api-docs.md) | Documentación de la API | 4 | T-012, T-014, T-016, T-017, T-018 | sí | todo |
 | [T-021](tickets/T-021-final-qa.md) | QA final contra RF/RNF | 4 | todos | no | todo |

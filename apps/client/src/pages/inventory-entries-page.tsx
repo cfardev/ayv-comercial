@@ -1,6 +1,6 @@
 import { IconHistory, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,7 +58,11 @@ export function InventoryEntriesPage() {
 	const canSeeCost = can(PERMISSION_KEYS.INVENTORY_ENTRIES_COST_HISTORY);
 
 	const [filters, setFilters] = useState(NO_FILTERS);
-	const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+	// `/inventario/entradas/:id` (kardex reference link) opens that entry's detail.
+	const { id: linkedEntryId } = useParams();
+	const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
+		linkedEntryId ?? null,
+	);
 	const [costHistory, setCostHistory] = useState<{
 		open: boolean;
 		initial: CostHistoryTarget | null;
@@ -299,7 +303,11 @@ export function InventoryEntriesPage() {
 
 			<EntryDetailDialog
 				entryId={selectedEntryId}
-				onClose={() => setSelectedEntryId(null)}
+				onClose={() => {
+					setSelectedEntryId(null);
+					if (linkedEntryId)
+						navigate("/inventario/entradas", { replace: true });
+				}}
 				onShowCostHistory={
 					canSeeCost
 						? (initial) => {

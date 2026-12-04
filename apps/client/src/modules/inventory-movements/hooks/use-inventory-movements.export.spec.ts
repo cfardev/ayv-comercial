@@ -13,14 +13,14 @@ const makeMovement = (id: string): InventoryMovement => ({
 	productId: "prod-1",
 	productCode: "PROD-001",
 	productName: "Product One",
-	supplierName: "Supplier A",
+	warehouseId: "warehouse-1",
+	warehouseName: "Bodega 1",
 	type: "ENTRY",
 	quantity: 10,
 	previousQuantity: 0,
 	newQuantity: 10,
-	reason: null,
-	referenceId: "ref-1",
 	referenceType: "INVENTORY_ENTRY",
+	referenceId: "ref-1",
 	userId: "user-1",
 	userFullName: "Test User",
 	createdAt: "2025-01-15T10:00:00Z",
@@ -92,11 +92,14 @@ describe("fetchAllMovementsForExport", () => {
 		await fetchAllMovementsForExport({
 			movementType: "ENTRY",
 			productId: "prod-123",
+			warehouseId: "warehouse-2",
 			sortBy: "createdAt",
 			sortOrder: "asc",
 		});
 
 		const url = mockAuthFetch.mock.calls[0][0] as string;
+		expect(url.startsWith("/api/inventory-movements?")).toBe(true);
+		expect(url).toContain("warehouseId=warehouse-2");
 		expect(url).toContain("movementType=ENTRY");
 		expect(url).toContain("productId=prod-123");
 		expect(url).toContain("sortBy=createdAt");

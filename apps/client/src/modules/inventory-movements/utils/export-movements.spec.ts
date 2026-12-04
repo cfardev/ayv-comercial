@@ -41,14 +41,14 @@ const makeMovement = (
 	productId: "prod-1",
 	productCode: "PROD-001",
 	productName: "Product One",
-	supplierName: "Supplier A",
+	warehouseId: "warehouse-1",
+	warehouseName: "Bodega 1",
 	type: "ENTRY",
 	quantity: 10,
 	previousQuantity: 0,
 	newQuantity: 10,
-	reason: null,
-	referenceId: "ref-1",
 	referenceType: "INVENTORY_ENTRY",
+	referenceId: "ref-1",
 	userId: "user-1",
 	userFullName: "Test User",
 	createdAt: "2025-01-15T10:00:00Z",
@@ -89,10 +89,55 @@ describe("exportMovementsToExcel", () => {
 		const aoaCall = vi.mocked(XLSX.utils.aoa_to_sheet).mock.calls[0];
 		const sheetData = aoaCall[0] as string[][];
 
-		expect(sheetData[0]).toContain("Fecha");
-		expect(sheetData[0]).toContain("Tipo");
-		expect(sheetData[0]).toContain("Producto");
+		expect(sheetData[0]).toEqual([
+			"Fecha",
+			"Producto",
+			"Bodega",
+			"Tipo",
+			"Cantidad",
+			"Anterior",
+			"Nuevo",
+			"Usuario",
+			"Referencia",
+		]);
 		expect(sheetData).toHaveLength(3);
+	});
+
+	it("writes warehouse, previous and new quantity, and the entry or sale reference", () => {
+		exportMovementsToExcel([
+			makeMovement(),
+			makeMovement({
+				type: "EXIT",
+				warehouseName: "Bodega 2",
+				previousQuantity: 10,
+				newQuantity: 7,
+				quantity: 3,
+				referenceType: "SALE",
+				referenceId: "sale-1",
+			}),
+		]);
+
+		const [, entry, sale] = vi.mocked(XLSX.utils.aoa_to_sheet).mock
+			.calls[0][0] as string[][];
+		expect(entry.slice(1)).toEqual([
+			"Product One (PROD-001)",
+			"Bodega 1",
+			"Entrada",
+			"10",
+			"0",
+			"10",
+			"Test User",
+			"Entrada ref-1",
+		]);
+		expect(sale.slice(2)).toEqual([
+			"Bodega 2",
+			"Salida",
+			"3",
+			"10",
+			"7",
+			"Test User",
+			"Venta sale-1",
+		]);
 	});
 });
 

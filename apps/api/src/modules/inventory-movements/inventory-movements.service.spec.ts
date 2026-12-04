@@ -3,181 +3,220 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
 import { InventoryMovementsService } from "./inventory-movements.service.js";
 
-/**
- * Minimal mock shape for the Prisma client used by InventoryMovementsService.
- */
 function makePrismaMock() {
 	return {
 		inventoryMovement: {
-			findMany: vi.fn(),
-			count: vi.fn(),
-			findFirst: vi.fn(),
+			findMany: vi.fn().mockResolvedValue([]),
+			count: vi.fn().mockResolvedValue(0),
 		},
-		userAuditLog: {
-			create: vi.fn(),
-		},
+		user: { findMany: vi.fn().mockResolvedValue([]) },
+		userAuditLog: { create: vi.fn().mockResolvedValue({}) },
 	};
 }
+
+const actorId = "user-1";
+
+/** Rows as T-010 (entry) and T-011 (sale confirmation) write them. */
+const entryRow = {
+	id: "mov-1",
+	productId: "prod-1",
+	warehouseId: "warehouse-1",
+	type: "ENTRY" as const,
+	quantity: 3,
+	previousQuantity: 5,
+	newQuantity: 8,
+	referenceType: "INVENTORY_ENTRY",
+	referenceId: "entry-1",
+	userId: "user-inv",
+	createdAt: new Date("2026-12-03T16:00:00Z"),
+	product: { barcode: "7501000000011", name: "Licuadora" },
+	warehouse: { name: "Bodega 1" },
+	user: { fullName: "Encargado Inventario" },
+};
+const saleRow = {
+	...entryRow,
+	id: "mov-2",
+	warehouseId: "warehouse-2",
+	type: "EXIT" as const,
+	quantity: 2,
+	previousQuantity: 4,
+	newQuantity: 2,
+	referenceType: "SALE",
+	referenceId: "sale-1",
+	userId: "user-seller",
+	createdAt: new Date("2026-12-03T17:00:00Z"),
+	warehouse: { name: "Bodega 2" },
+	user: { fullName: "Vendedor" },
+};
 
 describe("InventoryMovementsService", () => {
 	let service: InventoryMovementsService;
 	let prisma: ReturnType<typeof makePrismaMock>;
 
-	const actorId = "user-1";
-
-	const baseRow = {
-		id: "mov-1",
-		productId: "prod-1",
-		type: "ENTRY" as const,
-		quantity: 10,
-		previousQuantity: 0,
-		newQuantity: 10,
-		referenceId: "ref-1",
-		referenceType: "INVENTORY_ENTRY",
-		userId: actorId,
-		createdAt: new Date("2025-01-15T10:00:00Z"),
-		product: {
-			barcode: "PROD-001",
-			name: "Product One",
-		},
-		user: { fullName: "Test User" },
-	};
-
 	beforeEach(async () => {
 		prisma = makePrismaMock();
-
 		const moduleRef: TestingModule = await Test.createTestingModule({
 			providers: [
 				InventoryMovementsService,
 				{ provide: PrismaService, useValue: prisma },
 			],
 		}).compile();
-
 		service = moduleRef.get(InventoryMovementsService);
-		vi.clearAllMocks();
 	});
 
-	describe("findAll — date filtering", () => {
-		it("endDate includes the whole day (sets time to 23:59:59.999)", async () => {
-			prisma.inventoryMovement.findMany.mockResolvedValue([]);
-			prisma.inventoryMovement.count.mockResolvedValue(0);
-			prisma.userAuditLog.create.mockResolvedValue({});
+	function findManyArgs() {
+		return prisma.inventoryMovement.findMany.mock.calls[0][0];
+	}
 
-			await service.findAll(
-				{ startDate: "2025-01-01", endDate: "2025-01-15" },
-				actorId,
-			);
+	describe("findAll — rows", () => {
+		it("BR-INV-02: an entry and a sale show up with their warehouse, previous → new and reference", async () => {
+			prisma.inventoryMovement.findMany.mockResolvedValue([saleRow, entryRow]);
+			prisma.inventoryMovement.count.mockResolvedValue(2);
 
-			const whereArg = prisma.inventoryMovement.findMany.mock.calls[0][0].where;
+			const result = await service.findAll({}, actorId);
 
-			// endDate should have been extended to end-of-day
-			const endDateValue = (whereArg as Record<string, Record<string, Date>>)
-				.createdAt.lte;
-			expect(endDateValue.getHours()).toBe(23);
-			expect(endDateValue.getMinutes()).toBe(59);
-			expect(endDateValue.getSeconds()).toBe(59);
-			expect(endDateValue.getMilliseconds()).toBe(999);
+			expect(result.data).toEqual([
+				{
+					id: "mov-2",
+					productId: "prod-1",
+					productCode: "7501000000011",
+					productName: "Licuadora",
+					warehouseId: "warehouse-2",
+					warehouseName: "Bodega 2",
+					type: "EXIT",
+					quantity: 2,
+					previousQuantity: 4,
+					newQuantity: 2,
+					referenceType: "SALE",
+					referenceId: "sale-1",
+					userId: "user-seller",
+					userFullName: "Vendedor",
+					createdAt: saleRow.createdAt,
+				},
+				{
+					id: "mov-1",
+					productId: "prod-1",
+					productCode: "7501000000011",
+					productName: "Licuadora",
+					warehouseId: "warehouse-1",
+					warehouseName: "Bodega 1",
+					type: "ENTRY",
+					quantity: 3,
+					previousQuantity: 5,
+					newQuantity: 8,
+					referenceType: "INVENTORY_ENTRY",
+					referenceId: "entry-1",
+					userId: "user-inv",
+					userFullName: "Encargado Inventario",
+					createdAt: entryRow.createdAt,
+				},
+			]);
+			expect(result).toMatchObject({ total: 2, page: 1, totalPages: 1 });
 		});
-	});
 
-	describe("findAll — default active-product restriction", () => {
-		it("applies status:true when includeInactiveProducts is not set", async () => {
-			prisma.inventoryMovement.findMany.mockResolvedValue([]);
-			prisma.inventoryMovement.count.mockResolvedValue(0);
-			prisma.userAuditLog.create.mockResolvedValue({});
+		it("paginates with 10 per page by default and at most 100", async () => {
+			await service.findAll({ page: 3 }, actorId);
+			expect(findManyArgs()).toMatchObject({ skip: 20, take: 10 });
 
+			prisma.inventoryMovement.findMany.mockClear();
+			await service.findAll({ limit: 500 }, actorId);
+			expect(findManyArgs()).toMatchObject({ skip: 0, take: 100 });
+		});
+
+		it("sorts by date, newest first, unless another valid column is asked", async () => {
 			await service.findAll({}, actorId);
+			expect(findManyArgs().orderBy).toEqual({ createdAt: "desc" });
 
-			const whereArg = prisma.inventoryMovement.findMany.mock.calls[0][0].where;
-			expect(whereArg).toMatchObject({ product: { status: true } });
-		});
+			prisma.inventoryMovement.findMany.mockClear();
+			await service.findAll(
+				{ sortBy: "productName", sortOrder: "asc" },
+				actorId,
+			);
+			expect(findManyArgs().orderBy).toEqual({ product: { name: "asc" } });
 
-		it("applies status:true when includeInactiveProducts is false", async () => {
-			prisma.inventoryMovement.findMany.mockResolvedValue([]);
-			prisma.inventoryMovement.count.mockResolvedValue(0);
-			prisma.userAuditLog.create.mockResolvedValue({});
-
-			await service.findAll({ includeInactiveProducts: false }, actorId);
-
-			const whereArg = prisma.inventoryMovement.findMany.mock.calls[0][0].where;
-			expect(whereArg).toMatchObject({ product: { status: true } });
-		});
-
-		it("does NOT apply status filter when includeInactiveProducts is true", async () => {
-			prisma.inventoryMovement.findMany.mockResolvedValue([]);
-			prisma.inventoryMovement.count.mockResolvedValue(0);
-			prisma.userAuditLog.create.mockResolvedValue({});
-
-			await service.findAll({ includeInactiveProducts: true }, actorId);
-
-			const whereArg = prisma.inventoryMovement.findMany.mock.calls[0][0].where;
-			expect(whereArg).not.toHaveProperty("product.status");
+			prisma.inventoryMovement.findMany.mockClear();
+			await service.findAll({ sortBy: "reason" }, actorId);
+			expect(findManyArgs().orderBy).toEqual({ createdAt: "desc" });
 		});
 	});
 
-	describe("findAll — audit logging", () => {
-		it("creates a userAuditLog entry with INVENTORY_MOVEMENTS_LIST action", async () => {
-			prisma.inventoryMovement.findMany.mockResolvedValue([baseRow]);
-			prisma.inventoryMovement.count.mockResolvedValue(1);
-			prisma.userAuditLog.create.mockResolvedValue({});
-
+	describe("findAll — filters", () => {
+		it("filters by product, warehouse, type and user", async () => {
 			await service.findAll(
-				{ movementType: "ENTRY", page: 1, limit: 20 },
+				{
+					productId: "prod-1",
+					warehouseId: "warehouse-2",
+					movementType: "EXIT",
+					createdBy: "user-seller",
+				},
 				actorId,
 			);
 
-			expect(prisma.userAuditLog.create).toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({
-						userId: actorId,
-						actorId,
-						action: "INVENTORY_MOVEMENTS_LIST",
-					}),
-				}),
-			);
-		});
-	});
-
-	describe("findOne — active-product enforcement", () => {
-		it("only returns movements for active products (status:true in where)", async () => {
-			prisma.inventoryMovement.findFirst.mockResolvedValue(baseRow);
-			prisma.userAuditLog.create.mockResolvedValue({});
-
-			await service.findOne("mov-1", actorId);
-
-			const whereArg =
-				prisma.inventoryMovement.findFirst.mock.calls[0][0].where;
-			expect(whereArg).toMatchObject({
-				id: "mov-1",
+			expect(findManyArgs().where).toEqual({
+				productId: "prod-1",
+				warehouseId: "warehouse-2",
+				type: "EXIT",
+				userId: "user-seller",
 				product: { status: true },
+			});
+			expect(prisma.inventoryMovement.count).toHaveBeenCalledWith({
+				where: findManyArgs().where,
 			});
 		});
 
-		it("throws NotFoundException when movement belongs to inactive product", async () => {
-			prisma.inventoryMovement.findFirst.mockResolvedValue(null);
-			prisma.userAuditLog.create.mockResolvedValue({});
-
-			await expect(service.findOne("mov-inactive", actorId)).rejects.toThrow(
-				'Inventory movement with id "mov-inactive" not found.',
+		it("D-16: dates are whole days in Nicaragua time, the end day included", async () => {
+			await service.findAll(
+				{ startDate: "2026-12-01", endDate: "2026-12-03" },
+				actorId,
 			);
+
+			const { createdAt } = findManyArgs().where;
+			expect(createdAt.gte.toISOString()).toBe("2026-12-01T06:00:00.000Z");
+			expect(createdAt.lte.toISOString()).toBe("2026-12-04T05:59:59.999Z");
+			// A sale at 23:30 local time on the end day stays inside.
+			const lateSale = new Date("2026-12-03T23:30:00-06:00");
+			expect(lateSale <= createdAt.lte).toBe(true);
 		});
 
-		it("creates a userAuditLog entry with INVENTORY_MOVEMENT_DETAIL action", async () => {
-			prisma.inventoryMovement.findFirst.mockResolvedValue(baseRow);
-			prisma.userAuditLog.create.mockResolvedValue({});
+		it("D-16: only one bound leaves the other open", async () => {
+			await service.findAll({ endDate: "2026-12-03" }, actorId);
+			expect(findManyArgs().where.createdAt.gte).toBeUndefined();
+		});
 
-			await service.findOne("mov-1", actorId);
+		it("shows only active products unless includeInactiveProducts is true", async () => {
+			await service.findAll({ includeInactiveProducts: false }, actorId);
+			expect(findManyArgs().where).toEqual({ product: { status: true } });
 
-			expect(prisma.userAuditLog.create).toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({
-						userId: actorId,
-						actorId,
-						action: "INVENTORY_MOVEMENT_DETAIL",
-						details: { movementId: "mov-1" },
-					}),
+			prisma.inventoryMovement.findMany.mockClear();
+			await service.findAll({ includeInactiveProducts: true }, actorId);
+			expect(findManyArgs().where).toEqual({});
+		});
+	});
+
+	it("audits each listing with INVENTORY_MOVEMENTS_LIST and its filters", async () => {
+		await service.findAll({ warehouseId: "warehouse-1" }, actorId);
+
+		expect(prisma.userAuditLog.create).toHaveBeenCalledWith({
+			data: expect.objectContaining({
+				userId: actorId,
+				actorId,
+				action: "INVENTORY_MOVEMENTS_LIST",
+				details: expect.objectContaining({
+					filters: expect.objectContaining({ warehouseId: "warehouse-1" }),
 				}),
-			);
+			}),
+		});
+	});
+
+	it("findMovementUsers lists only users with movements, by name, without other fields", async () => {
+		const users = [{ id: "user-inv", fullName: "Encargado Inventario" }];
+		prisma.user.findMany.mockResolvedValue(users);
+
+		await expect(service.findMovementUsers()).resolves.toBe(users);
+		expect(prisma.user.findMany).toHaveBeenCalledWith({
+			where: { inventoryMovements: { some: {} } },
+			select: { id: true, fullName: true },
+			orderBy: { fullName: "asc" },
 		});
 	});
 });

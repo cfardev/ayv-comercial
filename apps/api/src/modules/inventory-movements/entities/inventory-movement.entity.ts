@@ -5,13 +5,20 @@ export class InventoryMovementEntity {
 	productId!: string;
 	productCode!: string;
 	productName!: string;
+	warehouseId!: string;
+	warehouseName!: string;
 	type!: MovementType;
 	quantity!: number;
 	previousQuantity!: number;
 	newQuantity!: number;
+	referenceType!: "INVENTORY_ENTRY" | "SALE";
 	referenceId!: string;
-	referenceType!: string;
 	userId!: string;
 	userFullName!: string;
 	createdAt!: Date;
+}
+
+export class MovementUserEntity {
+	id!: string;
+	fullName!: string;
 }

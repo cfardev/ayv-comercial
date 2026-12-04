@@ -1,5 +1,5 @@
 import { IconChevronDown } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Command,
@@ -14,43 +14,24 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
-import { useUsers } from "@/modules/users/hooks/use-users.js";
-import type { User } from "@/modules/users/types/api";
-
-const DEBOUNCE_MS = 300;
+import { useMovementUsers } from "../hooks/use-inventory-movements.js";
 
 interface UserComboboxProps {
 	value: string;
 	onValueChange: (id: string) => void;
 	disabled?: boolean;
-	fallbackLabel?: string;
 }
 
+/** Users who wrote movements; the list is short, so cmdk filters it locally. */
 export function UserCombobox({
 	value,
 	onValueChange,
 	disabled,
-	fallbackLabel,
 }: UserComboboxProps) {
 	const [open, setOpen] = useState(false);
-	const [searchRaw, setSearchRaw] = useState("");
-	const debouncedSearch = useDebounce(searchRaw, DEBOUNCE_MS);
-
-	const { data: fetchedData, isFetching } = useUsers({
-		search: debouncedSearch || undefined,
-		status: "true",
-		limit: 50,
-		page: 1,
-	});
-
-	const options: User[] = fetchedData?.data ?? [];
-
-	const selectedLabel = useMemo(() => {
-		const hit = options.find((item: User) => item.id === value);
-		return hit?.fullName ?? (value ? (fallbackLabel ?? "") : "");
-	}, [options, value, fallbackLabel]);
+	const { data: options = [], isFetching } = useMovementUsers();
+	const selectedLabel = options.find((item) => item.id === value)?.fullName;
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -61,12 +42,12 @@ export function UserCombobox({
 					aria-expanded={open}
 					disabled={disabled}
 					className={cn(
-						"cursor-pointer w-full justify-between font-normal",
+						"w-full cursor-pointer justify-between font-normal",
 						!value ? "text-muted-foreground" : "",
 					)}
 				>
 					<span className="truncate">
-						{value ? selectedLabel : "Buscar usuario..."}
+						{selectedLabel ?? "Todos los usuarios"}
 					</span>
 					<IconChevronDown className="size-4 shrink-0 opacity-50" />
 				</Button>
@@ -75,30 +56,24 @@ export function UserCombobox({
 				className="w-[var(--radix-popover-trigger-width)] p-0"
 				align="start"
 			>
-				<Command shouldFilter={false}>
-					<CommandInput
-						placeholder="Buscar usuario..."
-						value={searchRaw}
-						onValueChange={setSearchRaw}
-					/>
+				<Command>
+					<CommandInput placeholder="Buscar usuario..." />
 					<CommandList>
 						<CommandEmpty>
 							{isFetching ? "Cargando..." : "No hay usuarios."}
 						</CommandEmpty>
 						<CommandGroup>
-							{options.map((item: User) => (
+							{options.map((item) => (
 								<CommandItem
 									key={item.id}
-									value={`${item.id}-${item.fullName}`}
-									disabled={Boolean(disabled)}
+									value={`${item.fullName} ${item.id}`}
 									className={cn(
-										"cursor-pointer data-[checked=true]:bg-muted",
+										"cursor-pointer",
 										item.id === value && "bg-muted",
 									)}
 									onSelect={() => {
 										onValueChange(item.id);
 										setOpen(false);
-										setSearchRaw("");
 									}}
 								>
 									<span className="truncate">{item.fullName}</span>

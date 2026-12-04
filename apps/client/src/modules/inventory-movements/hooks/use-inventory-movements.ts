@@ -3,55 +3,30 @@ import { authFetch } from "@/lib/auth-fetch.js";
 import type {
 	InventoryMovement,
 	InventoryMovementFilters,
+	MovementUser,
 	PaginatedResponse,
 } from "../types/api.js";
 
-const API_BASE = "/api";
+const API_BASE = "/api/inventory-movements";
 
-const DEFAULT_REFETCH = {
-	staleTime: 30_000,
-	refetchOnWindowFocus: true,
-	refetchOnMount: true,
-} as const;
-
-async function fetchMovements(
-	filters: InventoryMovementFilters,
-): Promise<PaginatedResponse<InventoryMovement>> {
-	const params = new URLSearchParams();
-	if (filters.movementType) params.set("movementType", filters.movementType);
-	if (filters.startDate) params.set("startDate", filters.startDate);
-	if (filters.endDate) params.set("endDate", filters.endDate);
-	if (filters.productId) params.set("productId", filters.productId);
-	if (filters.supplierId) params.set("supplierId", filters.supplierId);
-	if (filters.createdBy) params.set("createdBy", filters.createdBy);
-	if (filters.sortBy) params.set("sortBy", filters.sortBy);
-	if (filters.sortOrder) params.set("sortOrder", filters.sortOrder);
-	if (filters.page) params.set("page", String(filters.page));
-	if (filters.limit) params.set("limit", String(filters.limit));
-
-	const res = await authFetch(
-		`${API_BASE}/inventory/movements?${params.toString()}`,
-	);
+async function getJson<T>(url: string, fallbackMessage: string): Promise<T> {
+	const res = await authFetch(url);
 	if (!res.ok) {
 		const data = await res.json().catch(() => ({}));
-		throw new Error(
-			(data as { message?: string }).message ??
-				"Error al obtener movimientos de inventario",
-		);
+		throw new Error((data as { message?: string }).message ?? fallbackMessage);
 	}
-	return res.json() as Promise<PaginatedResponse<InventoryMovement>>;
+	return res.json() as Promise<T>;
 }
 
-async function fetchMovementDetail(id: string): Promise<InventoryMovement> {
-	const res = await authFetch(`${API_BASE}/inventory/movements/${id}`);
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({}));
-		throw new Error(
-			(data as { message?: string }).message ??
-				"Error al obtener detalle del movimiento",
-		);
+function fetchMovements(
+	filters: InventoryMovementFilters,
+	fallbackMessage = "Error al obtener movimientos de inventario",
+): Promise<PaginatedResponse<InventoryMovement>> {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(filters)) {
+		if (value) params.set(key, String(value));
 	}
-	return res.json() as Promise<InventoryMovement>;
+	return getJson(`${API_BASE}?${params.toString()}`, fallbackMessage);
 }
 
 export const inventoryMovementsQueryKeyRoot = ["inventory-movements"] as const;
@@ -61,37 +36,15 @@ const EXPORT_PAGE_SIZE = 100;
 export async function fetchAllMovementsForExport(
 	filters: Omit<InventoryMovementFilters, "page" | "limit">,
 ): Promise<InventoryMovement[]> {
-	const baseParams = new URLSearchParams();
-	if (filters.movementType)
-		baseParams.set("movementType", filters.movementType);
-	if (filters.startDate) baseParams.set("startDate", filters.startDate);
-	if (filters.endDate) baseParams.set("endDate", filters.endDate);
-	if (filters.productId) baseParams.set("productId", filters.productId);
-	if (filters.supplierId) baseParams.set("supplierId", filters.supplierId);
-	if (filters.createdBy) baseParams.set("createdBy", filters.createdBy);
-	if (filters.sortBy) baseParams.set("sortBy", filters.sortBy);
-	if (filters.sortOrder) baseParams.set("sortOrder", filters.sortOrder);
-	baseParams.set("limit", String(EXPORT_PAGE_SIZE));
-
 	const allData: InventoryMovement[] = [];
 	let page = 1;
 	let totalPages = 1;
 
 	do {
-		const params = new URLSearchParams(baseParams.toString());
-		params.set("page", String(page));
-
-		const res = await authFetch(
-			`${API_BASE}/inventory/movements?${params.toString()}`,
+		const json = await fetchMovements(
+			{ ...filters, page, limit: EXPORT_PAGE_SIZE },
+			"Error al obtener movimientos para exportar",
 		);
-		if (!res.ok) {
-			const data = await res.json().catch(() => ({}));
-			throw new Error(
-				(data as { message?: string }).message ??
-					"Error al obtener movimientos para exportar",
-			);
-		}
-		const json = (await res.json()) as PaginatedResponse<InventoryMovement>;
 		allData.push(...json.data);
 		totalPages = json.totalPages;
 		page++;
@@ -104,16 +57,16 @@ export function useInventoryMovements(filters: InventoryMovementFilters) {
 	return useQuery({
 		queryKey: [...inventoryMovementsQueryKeyRoot, "list", filters],
 		queryFn: () => fetchMovements(filters),
-		staleTime: DEFAULT_REFETCH.staleTime,
-		refetchOnWindowFocus: DEFAULT_REFETCH.refetchOnWindowFocus,
-		refetchOnMount: DEFAULT_REFETCH.refetchOnMount,
+		staleTime: 30_000,
 	});
 }
 
-export function useInventoryMovementDetail(id: string | null) {
+/** Users who wrote movements; `/api/users` is ADMIN-only. */
+export function useMovementUsers() {
 	return useQuery({
-		queryKey: [...inventoryMovementsQueryKeyRoot, "detail", id],
-		queryFn: () => fetchMovementDetail(id as string),
-		enabled: Boolean(id),
+		queryKey: [...inventoryMovementsQueryKeyRoot, "users"],
+		queryFn: () =>
+			getJson<MovementUser[]>(`${API_BASE}/users`, "Error al obtener usuarios"),
+		staleTime: 30_000,
 	});
 }

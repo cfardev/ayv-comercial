@@ -31,6 +31,10 @@ function DashboardRoutes() {
 					path="inventario/entradas/nueva"
 					element={<InventoryEntryCreatePage />}
 				/>
+				<Route
+					path="inventario/entradas/:id"
+					element={<InventoryEntriesPage />}
+				/>
 				<Route path="inventario/existencias" element={<StockPage />} />
 				<Route
 					path="inventario/movimientos"

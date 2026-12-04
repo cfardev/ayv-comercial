@@ -1,48 +1,41 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import type { InventoryMovement, MovementType } from "../types/api.js";
-
-const MOVEMENT_TYPE_LABELS: Record<MovementType, string> = {
-	ENTRY: "Entrada",
-	EXIT: "Salida",
-	ADJUSTMENT: "Ajuste",
-};
-
-function formatDate(value: string): string {
-	return new Date(value).toLocaleString("es-AR");
-}
-
-function buildRows(data: InventoryMovement[]): string[][] {
-	return data.map((m) => [
-		formatDate(m.createdAt),
-		MOVEMENT_TYPE_LABELS[m.type],
-		`${m.productName} (${m.productCode})`,
-		m.supplierName ?? "—",
-		String(m.quantity),
-		m.referenceId ?? "—",
-		m.userFullName,
-		m.previousQuantity !== null ? String(m.previousQuantity) : "—",
-		m.newQuantity !== null ? String(m.newQuantity) : "—",
-		m.reason ?? "—",
-	]);
-}
+import type { InventoryMovement } from "../types/api.js";
+import {
+	formatMovementDate,
+	MOVEMENT_TYPE_LABELS,
+	REFERENCE_TYPE_LABELS,
+} from "./movement-labels.js";
 
 const HEADERS = [
 	"Fecha",
-	"Tipo",
 	"Producto",
-	"Proveedor",
+	"Bodega",
+	"Tipo",
 	"Cantidad",
-	"Doc. referencia",
-	"Responsable",
-	"Stock anterior",
-	"Stock nuevo",
-	"Motivo",
+	"Anterior",
+	"Nuevo",
+	"Usuario",
+	"Referencia",
 ];
 
+function buildMovementRows(data: InventoryMovement[]): string[][] {
+	return data.map((m) => [
+		formatMovementDate(m.createdAt),
+		`${m.productName} (${m.productCode})`,
+		m.warehouseName,
+		MOVEMENT_TYPE_LABELS[m.type],
+		String(m.quantity),
+		String(m.previousQuantity),
+		String(m.newQuantity),
+		m.userFullName,
+		`${REFERENCE_TYPE_LABELS[m.referenceType]} ${m.referenceId}`,
+	]);
+}
+
 export function exportMovementsToExcel(data: InventoryMovement[]): void {
-	const ws = XLSX.utils.aoa_to_sheet([HEADERS, ...buildRows(data)]);
+	const ws = XLSX.utils.aoa_to_sheet([HEADERS, ...buildMovementRows(data)]);
 
 	// Column widths
 	ws["!cols"] = HEADERS.map(() => ({ wch: 20 }));
@@ -66,7 +59,7 @@ export function exportMovementsToPdf(data: InventoryMovement[]): void {
 
 	autoTable(doc, {
 		head: [HEADERS],
-		body: buildRows(data),
+		body: buildMovementRows(data),
 		startY: 28,
 		styles: { fontSize: 7, cellPadding: 2 },
 		headStyles: { fillColor: [59, 130, 246] },
