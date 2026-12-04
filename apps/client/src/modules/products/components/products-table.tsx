@@ -37,7 +37,6 @@ function TableHeadRow({ showCost }: { showCost: boolean }) {
 			<TableHead className="w-[72px]">Imagen</TableHead>
 			<TableHead>Código</TableHead>
 			<TableHead>Nombre</TableHead>
-			<TableHead>Categoría</TableHead>
 			<TableHead>Marca</TableHead>
 			{showCost && <TableHead className="text-right">Costo</TableHead>}
 			<TableHead className="text-right">Precio</TableHead>
@@ -71,7 +70,7 @@ export function ProductsTable({
 	canViewCost = true,
 	isLoading,
 }: ProductsTableProps) {
-	const colCount = canViewCost ? 10 : 9;
+	const colCount = canViewCost ? 9 : 8;
 
 	if (isLoading) {
 		return (
@@ -148,9 +147,6 @@ export function ProductsTable({
 									{product.code}
 								</TableCell>
 								<TableCell className="font-medium">{product.name}</TableCell>
-								<TableCell className="text-muted-foreground">
-									{product.categoryName}
-								</TableCell>
 								<TableCell className="max-w-[160px] truncate text-muted-foreground">
 									{product.brandName ?? "—"}
 								</TableCell>

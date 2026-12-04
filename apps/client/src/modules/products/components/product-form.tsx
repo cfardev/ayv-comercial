@@ -6,16 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useCategories } from "@/modules/categories/hooks/use-categories.js";
 import { useSuppliers } from "@/modules/suppliers/hooks/use-suppliers.js";
 import type { Product } from "../types/api.js";
 import { type ProductFormValues, productFormSchema } from "../types/schema.js";
@@ -36,7 +28,6 @@ function PageFormFooter(props: ComponentPropsWithoutRef<"div">) {
 }
 
 export interface ProductFormProps {
-	active: boolean;
 	product?: Product | null;
 	onSubmit: (data: ProductFormValues) => void;
 	onCancel: () => void;
@@ -49,7 +40,6 @@ export interface ProductFormProps {
 }
 
 export function ProductForm({
-	active,
 	product,
 	onSubmit,
 	onCancel,
@@ -58,17 +48,6 @@ export function ProductForm({
 	layout,
 	idPrefix = "product-form",
 }: ProductFormProps) {
-	const { data: categoriesData, isLoading: categoriesLoading } = useCategories({
-		status: "true",
-		limit: 100,
-		page: 1,
-	});
-
-	const categories = useMemo(
-		() => categoriesData?.data ?? [],
-		[categoriesData?.data],
-	);
-
 	const { data: suppliersData } = useSuppliers({
 		status: "true",
 		limit: 100,
@@ -96,7 +75,6 @@ export function ProductForm({
 				description: product.description ?? "",
 				cost: Number(product.cost),
 				price: Number(product.price),
-				categoryId: product.categoryId,
 				supplierId: product.supplierId,
 				brandMode: product.brandId ? "existing" : "new",
 				brandId: product.brandId ?? "",
@@ -113,7 +91,6 @@ export function ProductForm({
 			description: "",
 			cost: 0.01,
 			price: 0.02,
-			categoryId: "",
 			supplierId: "",
 			brandMode: "existing",
 			brandId: "",
@@ -128,12 +105,6 @@ export function ProductForm({
 		resolver: zodResolver(productFormSchema) as Resolver<ProductFormValues>,
 		defaultValues,
 	});
-
-	useEffect(() => {
-		if (!active || product || categories.length === 0) return;
-
-		form.setValue("categoryId", categories[0]?.id ?? "");
-	}, [active, product, categories, form]);
 
 	useEffect(() => {
 		if (errorMessage) {
@@ -257,43 +228,6 @@ export function ProductForm({
 					placeholder="Opcional"
 					{...form.register("description")}
 				/>
-			</div>
-
-			<div className="space-y-2">
-				<Label>
-					Categoría <span className="text-destructive">*</span>
-				</Label>
-				<Controller
-					control={form.control}
-					name="categoryId"
-					render={({ field }) => (
-						<Select
-							value={field.value}
-							onValueChange={field.onChange}
-							disabled={categoriesLoading}
-						>
-							<SelectTrigger className="cursor-pointer w-full">
-								<SelectValue placeholder="Seleccionar" />
-							</SelectTrigger>
-							<SelectContent>
-								{categories.map((c) => (
-									<SelectItem
-										key={c.id}
-										value={c.id}
-										className="cursor-pointer"
-									>
-										{c.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					)}
-				/>
-				{form.formState.errors.categoryId && (
-					<p className="text-sm text-destructive">
-						{form.formState.errors.categoryId.message}
-					</p>
-				)}
 			</div>
 
 			<div className="space-y-3 rounded-lg border border-border/50 bg-muted/30 p-3">

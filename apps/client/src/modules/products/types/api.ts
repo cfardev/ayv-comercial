@@ -14,8 +14,6 @@ export interface Product {
 	cost: string;
 	price: string;
 	status: boolean;
-	categoryId: string;
-	categoryName: string;
 	brandId?: string | null;
 	brandName?: string | null;
 	supplierId: string;
@@ -31,7 +29,6 @@ export interface Product {
 export interface ProductFilters {
 	search?: string;
 	status?: "true" | "false" | "ALL";
-	categoryId?: string;
 	brandId?: string;
 	supplierId?: string;
 	minPrice?: number;
@@ -60,7 +57,6 @@ export interface CreateProductPayload {
 	description?: string;
 	cost: number;
 	price: number;
-	categoryId: string;
 	images: ProductImagePayload[];
 	brandMode: "existing" | "new";
 	brandId?: string;
@@ -76,7 +72,6 @@ export interface UpdateProductPayload {
 	description?: string;
 	cost?: number;
 	price?: number;
-	categoryId?: string;
 	images?: ProductImagePayload[];
 	brandMode?: "existing" | "new";
 	brandId?: string;

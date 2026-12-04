@@ -66,7 +66,6 @@ export function ProductoCreatePage() {
 			</div>
 
 			<ProductForm
-				active
 				layout="page"
 				idPrefix="product-create-form"
 				product={null}

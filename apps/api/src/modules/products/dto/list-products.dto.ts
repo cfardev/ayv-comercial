@@ -11,10 +11,6 @@ export class ListProductsDto {
 
 	@IsOptional()
 	@IsString()
-	categoryId?: string;
-
-	@IsOptional()
-	@IsString()
 	brandId?: string;
 
 	@IsOptional()

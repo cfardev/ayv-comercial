@@ -197,6 +197,7 @@ export class InventoryEntriesService {
 		dto: CreateInventoryEntryDto,
 		actorId: string,
 	): Promise<InventoryEntryWithItems> {
+		// TODO(T-010): purchase-order based flow kept only because InventoryEntry.purchaseOrderId is still required by the schema (removed in T-002); the client create screen is disabled.
 		// Validate purchase order exists and is in SENT or PARTIAL status
 		const purchaseOrder = await this.prisma.purchaseOrder.findUnique({
 			where: { id: dto.purchaseOrderId },

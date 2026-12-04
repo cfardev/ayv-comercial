@@ -21,7 +21,6 @@ async function fetchStock(
 ): Promise<PaginatedResponse<StockItem>> {
 	const params = new URLSearchParams();
 	if (filters.search) params.set("search", filters.search);
-	if (filters.categoryId) params.set("categoryId", filters.categoryId);
 	if (filters.brandId) params.set("brandId", filters.brandId);
 	if (filters.supplierId) params.set("supplierId", filters.supplierId);
 	if (filters.stockStatus) params.set("stockStatus", filters.stockStatus);

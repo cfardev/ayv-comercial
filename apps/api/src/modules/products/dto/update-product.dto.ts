@@ -44,11 +44,6 @@ export class UpdateProductDto {
 	@IsOptional()
 	@IsString()
 	@IsNotEmpty()
-	categoryId?: string;
-
-	@IsOptional()
-	@IsString()
-	@IsNotEmpty()
 	supplierId?: string;
 
 	@IsOptional()

@@ -11,7 +11,6 @@ import type {
 const VALID_SORT_COLUMNS = new Set([
 	"code",
 	"name",
-	"categoryName",
 	"brandName",
 	"supplierName",
 	"currentStock",
@@ -26,7 +25,6 @@ interface StockComputedRow {
 	product_id: string;
 	product_code: string;
 	product_name: string;
-	category_name: string;
 	brand_name: string | null;
 	supplier_name: string | null;
 	product_cost: string;
@@ -55,7 +53,6 @@ export class InventoryStockService {
 			id: row.product_id,
 			code: row.product_code,
 			name: row.product_name,
-			categoryName: row.category_name,
 			brandName: row.brand_name ?? null,
 			supplierName: row.supplier_name ?? "Proveedor no disponible",
 			currentStock,
@@ -81,9 +78,7 @@ export class InventoryStockService {
 		let idx = 1;
 
 		if (filters.search) {
-			clauses.push(
-				`(p.code ILIKE $${idx} OR p.name ILIKE $${idx} OR c.name ILIKE $${idx})`,
-			);
+			clauses.push(`(p.code ILIKE $${idx} OR p.name ILIKE $${idx})`);
 			params.push(`%${filters.search}%`);
 			idx++;
 		}
@@ -92,12 +87,6 @@ export class InventoryStockService {
 			clauses.push(`p.status = true`);
 		} else if (filters.isActive === "false") {
 			clauses.push(`p.status = false`);
-		}
-
-		if (filters.categoryId) {
-			clauses.push(`p.category_id = $${idx}`);
-			params.push(filters.categoryId);
-			idx++;
 		}
 
 		if (filters.brandId) {
@@ -149,8 +138,6 @@ export class InventoryStockService {
 				return `ORDER BY p.code ${sortOrder}`;
 			case "name":
 				return `ORDER BY p.name ${sortOrder}`;
-			case "categoryName":
-				return `ORDER BY c.name ${sortOrder}`;
 			case "brandName":
 				return `ORDER BY b.name ${sortOrder}`;
 			case "supplierName":
@@ -186,7 +173,6 @@ export class InventoryStockService {
 				p.id          AS product_id,
 				p.code        AS product_code,
 				p.name        AS product_name,
-				c.name        AS category_name,
 				b.name        AS brand_name,
 				sup.name      AS supplier_name,
 				p.cost        AS product_cost,
@@ -195,7 +181,6 @@ export class InventoryStockService {
 				p.updated_at,
 				COALESCE(s.current_stock, 0) AS current_stock
 			FROM products p
-			JOIN categories c ON c.id = p.category_id
 			LEFT JOIN brands b ON b.id = p.brand_id
 			LEFT JOIN suppliers sup ON sup.id = p.supplier_id
 			LEFT JOIN (
@@ -212,7 +197,6 @@ export class InventoryStockService {
 		const countQuery = `
 			SELECT COUNT(*)::int AS total
 			FROM products p
-			JOIN categories c ON c.id = p.category_id
 			LEFT JOIN (
 				SELECT product_id, SUM(quantity) AS current_stock
 				FROM inventory
@@ -248,7 +232,6 @@ export class InventoryStockService {
 		const row = await this.prisma.product.findUnique({
 			where: { id },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				supplier: { select: { name: true } },
 			},
@@ -276,7 +259,6 @@ export class InventoryStockService {
 		id: string;
 		code: string;
 		name: string;
-		category: { name: string };
 		brand: { name: string } | null;
 		supplier: { name: string };
 		cost: Prisma.Decimal;
@@ -290,7 +272,6 @@ export class InventoryStockService {
 			id: row.id,
 			code: row.code,
 			name: row.name,
-			categoryName: row.category.name,
 			brandName: row.brand?.name ?? null,
 			supplierName: row.supplier?.name ?? "Proveedor no disponible",
 			currentStock,

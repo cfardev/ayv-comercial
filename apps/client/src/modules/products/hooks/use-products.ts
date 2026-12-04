@@ -20,7 +20,6 @@ async function fetchProducts(
 	if (filters.search) params.set("search", filters.search);
 	if (filters.status && filters.status !== "ALL")
 		params.set("status", filters.status);
-	if (filters.categoryId) params.set("categoryId", filters.categoryId);
 	if (filters.brandId) params.set("brandId", filters.brandId);
 	if (filters.supplierId) params.set("supplierId", filters.supplierId);
 	if (filters.minPrice !== undefined)

@@ -14,8 +14,6 @@ export class ProductEntity {
 	cost!: string;
 	price!: string;
 	status!: boolean;
-	categoryId!: string;
-	categoryName!: string;
 	brandId!: string | null;
 	brandName!: string | null;
 	supplierId!: string;

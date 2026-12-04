@@ -40,6 +40,7 @@ export class CreateProductDto {
 	@Min(0.01)
 	price!: number;
 
+	// TODO(T-002): drop with the Category model.
 	@IsString()
 	@IsNotEmpty()
 	categoryId!: string;

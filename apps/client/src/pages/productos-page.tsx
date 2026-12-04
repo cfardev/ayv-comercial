@@ -19,7 +19,6 @@ import {
 	PERMISSION_KEYS,
 } from "@/lib/permission-keys.js";
 import { useBrandsList } from "@/modules/brands/hooks/use-brands.js";
-import { useCategories } from "@/modules/categories/hooks/use-categories.js";
 import { ProductsTable } from "@/modules/products/components/products-table.js";
 import { UpdatePricingDialog } from "@/modules/products/components/update-pricing-dialog.js";
 import {
@@ -82,7 +81,6 @@ export function ProductosPage() {
 	const [search, setSearch] = useState("");
 	const debouncedSearch = useDebounce(search, DEBOUNCE_DELAY);
 	const [status, setStatus] = useState<StatusFilter>("true");
-	const [categoryId, setCategoryId] = useState<string | "ALL">("ALL");
 	const [brandId, setBrandId] = useState<string | "ALL">("ALL");
 	const { page, setPage, pageSize, setPageSize, resetPage } =
 		usePaginationState();
@@ -104,16 +102,6 @@ export function ProductosPage() {
 	const { data: deactivationInfo } =
 		useProductDeactivationInfo(pendingDeactivateId);
 
-	const { data: categoriesData } = useCategories({
-		status: "true",
-		limit: 100,
-		page: 1,
-	});
-	const categoryOptions = useMemo(
-		() => categoriesData?.data ?? [],
-		[categoriesData?.data],
-	);
-
 	const { data: brandsData } = useBrandsList({
 		status: "true",
 		limit: 100,
@@ -127,7 +115,6 @@ export function ProductosPage() {
 	const { data: productsData, isLoading: productsLoading } = useProducts({
 		search: debouncedSearch || undefined,
 		status: status === "ALL" ? undefined : status,
-		categoryId: categoryId === "ALL" ? undefined : categoryId,
 		brandId: brandId === "ALL" ? undefined : brandId,
 		page,
 		limit: pageSize,
@@ -293,27 +280,6 @@ export function ProductosPage() {
 						}}
 					/>
 				</div>
-				<Select
-					value={categoryId}
-					onValueChange={(v) => {
-						setCategoryId(v as string | "ALL");
-						resetPage();
-					}}
-				>
-					<SelectTrigger className="w-full cursor-pointer md:w-[200px]">
-						<SelectValue placeholder="Categoría" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="ALL" className="cursor-pointer">
-							Todas las categorías
-						</SelectItem>
-						{categoryOptions.map((c) => (
-							<SelectItem key={c.id} value={c.id} className="cursor-pointer">
-								{c.name}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
 				<Select
 					value={brandId}
 					onValueChange={(v) => {

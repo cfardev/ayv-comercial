@@ -17,7 +17,6 @@ import {
 	PERMISSION_KEYS,
 } from "@/lib/permission-keys.js";
 import { useBrands } from "@/modules/brands/hooks/use-brands.js";
-import { useCategories } from "@/modules/categories/hooks/use-categories.js";
 import { StockTable } from "@/modules/inventory-stock/components/stock-table.js";
 import { useStock } from "@/modules/inventory-stock/hooks/use-stock.js";
 import type { StockStatus } from "@/modules/inventory-stock/types/api.js";
@@ -43,23 +42,12 @@ export function StockPage() {
 	const [search, setSearch] = useState("");
 	const debouncedSearch = useDebounce(search, DEBOUNCE_DELAY);
 	const [stockStatus, setStockStatus] = useState<StockStatus | "ALL">("ALL");
-	const [categoryId, setCategoryId] = useState<string | "ALL">("ALL");
 	const [brandId, setBrandId] = useState<string | "ALL">("ALL");
 	const [supplierId, setSupplierId] = useState<string | "ALL">("ALL");
 	const { page, setPage, pageSize, setPageSize, resetPage } =
 		usePaginationState();
 	const [sortBy, setSortBy] = useState("name");
 	const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-
-	const { data: categoriesData } = useCategories({
-		status: "true",
-		limit: 100,
-		page: 1,
-	});
-	const categoryOptions = useMemo(
-		() => categoriesData?.data ?? [],
-		[categoriesData?.data],
-	);
 
 	const { data: brandsData } = useBrands({ limit: 100 });
 	const brandOptions = useMemo(() => brandsData ?? [], [brandsData]);
@@ -76,7 +64,6 @@ export function StockPage() {
 
 	const { data: stockData, isLoading } = useStock({
 		search: debouncedSearch || undefined,
-		categoryId: categoryId === "ALL" ? undefined : categoryId,
 		brandId: brandId === "ALL" ? undefined : brandId,
 		supplierId: supplierId === "ALL" ? undefined : supplierId,
 		stockStatus: stockStatus === "ALL" ? undefined : stockStatus,
@@ -144,28 +131,6 @@ export function StockPage() {
 								className="cursor-pointer"
 							>
 								{o.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-
-				<Select
-					value={categoryId}
-					onValueChange={(v) => {
-						setCategoryId(v as string | "ALL");
-						resetPage();
-					}}
-				>
-					<SelectTrigger className="w-full cursor-pointer md:w-[200px]">
-						<SelectValue placeholder="Categoría" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="ALL" className="cursor-pointer">
-							Todas las categorías
-						</SelectItem>
-						{categoryOptions.map((c) => (
-							<SelectItem key={c.id} value={c.id} className="cursor-pointer">
-								{c.name}
 							</SelectItem>
 						))}
 					</SelectContent>

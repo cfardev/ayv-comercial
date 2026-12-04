@@ -31,14 +31,12 @@ export class ProductsService {
 		cost: Prisma.Decimal;
 		price: Prisma.Decimal;
 		status: boolean;
-		categoryId: string;
 		brandId: string | null;
 		supplierId: string | null;
 		unitOfMeasure: string | null;
 		minimumStock: number;
 		createdAt: Date;
 		updatedAt: Date;
-		category: { name: string };
 		brand: { name: string } | null;
 		supplier: { name: string } | null;
 		images: {
@@ -61,8 +59,6 @@ export class ProductsService {
 			cost: row.cost.toString(),
 			price: row.price.toString(),
 			status: row.status,
-			categoryId: row.categoryId,
-			categoryName: row.category.name,
 			brandId: row.brandId,
 			brandName: row.brand?.name ?? null,
 			supplierId: row.supplierId ?? "",
@@ -170,6 +166,7 @@ export class ProductsService {
 		}
 	}
 
+	// TODO(T-002): drop with the Category model; Product.categoryId is still required by the schema.
 	private async assertCategoryActive(categoryId: string): Promise<void> {
 		const category = await this.prisma.category.findUnique({
 			where: { id: categoryId },
@@ -245,10 +242,6 @@ export class ProductsService {
 			where.status = filters.status === "true";
 		}
 
-		if (filters.categoryId) {
-			where.categoryId = filters.categoryId;
-		}
-
 		if (filters.brandId) {
 			where.brandId = filters.brandId;
 		}
@@ -275,7 +268,6 @@ export class ProductsService {
 				take: limit,
 				orderBy: { name: "asc" },
 				include: {
-					category: { select: { name: true } },
 					brand: { select: { name: true } },
 					supplier: { select: { name: true } },
 					images: true,
@@ -305,7 +297,6 @@ export class ProductsService {
 		const row = await this.prisma.product.findUnique({
 			where: { id },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				supplier: { select: { name: true } },
 				images: true,
@@ -358,7 +349,6 @@ export class ProductsService {
 					},
 				},
 				include: {
-					category: { select: { name: true } },
 					brand: { select: { name: true } },
 					supplier: { select: { name: true } },
 					images: true,
@@ -394,11 +384,6 @@ export class ProductsService {
 		});
 		if (!existing) {
 			throw new NotFoundException(`Producto con id "${id}" no encontrado.`);
-		}
-
-		const categoryId = dto.categoryId ?? existing.categoryId;
-		if (dto.categoryId !== undefined) {
-			await this.assertCategoryActive(dto.categoryId);
 		}
 
 		if (dto.supplierId !== undefined) {
@@ -457,7 +442,6 @@ export class ProductsService {
 					...(dto.price !== undefined
 						? { price: new Prisma.Decimal(dto.price) }
 						: {}),
-					...(dto.categoryId !== undefined ? { categoryId } : {}),
 					...(dto.supplierId !== undefined
 						? { supplierId: dto.supplierId }
 						: {}),
@@ -470,7 +454,6 @@ export class ProductsService {
 					...brandPatch,
 				},
 				include: {
-					category: { select: { name: true } },
 					brand: { select: { name: true } },
 					supplier: { select: { name: true } },
 					images: true,
@@ -488,7 +471,6 @@ export class ProductsService {
 					patch: {
 						name: dto.name,
 						code: dto.code,
-						categoryId: dto.categoryId,
 						supplierId: dto.supplierId,
 					},
 				},
@@ -531,7 +513,6 @@ export class ProductsService {
 		const existing = await this.prisma.product.findUnique({
 			where: { id },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				supplier: { select: { name: true } },
 				images: true,
@@ -553,7 +534,6 @@ export class ProductsService {
 			where: { id },
 			data: { status: false },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				supplier: { select: { name: true } },
 				images: true,
@@ -583,7 +563,6 @@ export class ProductsService {
 		const existing = await this.prisma.product.findUnique({
 			where: { id },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				images: true,
 			},
@@ -595,15 +574,12 @@ export class ProductsService {
 			throw new BadRequestException("El producto ya está activo.");
 		}
 
-		await this.assertCategoryActive(existing.categoryId);
-
 		await this.assertSupplierActive(existing.supplierId);
 
 		const updated = await this.prisma.product.update({
 			where: { id },
 			data: { status: true },
 			include: {
-				category: { select: { name: true } },
 				brand: { select: { name: true } },
 				supplier: { select: { name: true } },
 				images: true,

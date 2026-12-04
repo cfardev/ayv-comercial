@@ -1,6 +1,5 @@
-import { IconPlus, IconSearch } from "@tabler/icons-react";
+import { IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { DataTablePagination } from "@/components/data-table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,11 +48,6 @@ export function InventoryEntriesPage() {
 		PERMISSION_KEYS.INVENTORY_ENTRIES_READ,
 		user?.role.slug,
 	);
-	const canCreate = hasPermissionOrSystemAdmin(
-		user?.permissions,
-		PERMISSION_KEYS.INVENTORY_ENTRIES_CREATE,
-		user?.role.slug,
-	);
 
 	const [search, setSearch] = useState("");
 	const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
@@ -86,17 +80,10 @@ export function InventoryEntriesPage() {
 						Entradas de inventario
 					</h1>
 					<p className="text-sm text-muted-foreground">
-						Registra la recepcion de mercaderia asociada a ordenes de compra.
+						Historial de recepcion de mercaderia.
 					</p>
 				</div>
-				{canCreate ? (
-					<Button asChild className="cursor-pointer">
-						<Link to="/inventario/entries/nuevo">
-							<IconPlus className="mr-2 h-4 w-4" />
-							Nueva entrada
-						</Link>
-					</Button>
-				) : null}
+				{/* TODO(T-010): restore "Nueva entrada" with the redesigned entry flow. */}
 			</div>
 
 			<div className="flex flex-wrap gap-3">

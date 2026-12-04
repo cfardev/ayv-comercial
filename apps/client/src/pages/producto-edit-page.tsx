@@ -93,7 +93,6 @@ export function ProductoEditPage() {
 			</div>
 
 			<ProductForm
-				active
 				layout="page"
 				idPrefix="product-edit-form"
 				product={product}

@@ -1,15 +1,10 @@
 import {
 	IconBox,
 	IconBuildingWarehouse,
-	IconCategory,
 	IconChartBar,
-	IconFileInvoice,
 	IconLayoutDashboard,
 	IconLogout,
-	IconPackages,
-	IconSettings,
 	IconTag,
-	IconTruck,
 	IconTruckDelivery,
 	IconUsers,
 } from "@tabler/icons-react";
@@ -71,15 +66,7 @@ function getInitials(fullName: string): string {
 
 const navOperacionesBase: DashboardNavItem[] = [
 	{ title: "Panel", url: "/", icon: IconLayoutDashboard },
-	{ title: "Pedidos", url: "/pedidos", icon: IconFileInvoice },
-	{
-		title: "Ordenes de compra",
-		url: "/purchase-orders",
-		icon: IconFileInvoice,
-	},
-	{ title: "Inventario", url: "/inventario", icon: IconPackages },
 	{ title: "Existencias", url: "/inventario/stock", icon: IconBox },
-	{ title: "Despachos", url: "/despachos", icon: IconTruck },
 ];
 
 const navCatalogoBase: DashboardNavItem[] = [
@@ -90,31 +77,21 @@ const navCatalogoBase: DashboardNavItem[] = [
 		isActive: (pathname) =>
 			pathname === "/productos" || pathname.startsWith("/productos/"),
 	},
-	{ title: "Categorías", url: "/categorias", icon: IconCategory },
 ];
 
 const pageTitles: Record<string, string> = {
 	"/": "Panel",
-	"/pedidos": "Pedidos",
-	"/purchase-orders": "Ordenes de compra",
-	"/inventario": "Inventario",
 	"/inventario/entries": "Entradas de inventario",
 	"/inventario/stock": "Existencias",
 	"/inventario/movements": "Movimientos de inventario",
-	"/despachos": "Despachos",
 	"/productos": "Productos",
 	"/productos/nuevo": "Nuevo producto",
-	"/categorias": "Categorías",
 	"/clientes/nuevo": "Nuevo cliente",
 	"/proveedores/nuevo": "Nuevo proveedor",
-	"/inventario/entries/nuevo": "Nueva entrada",
 	"/marcas": "Marcas",
 	"/proveedores": "Proveedores",
 	"/clientes": "Clientes",
 	"/usuarios": "Usuarios",
-	"/reportes": "Reportes",
-	"/configuracion": "Configuracion",
-	"/dev/todo": "TODO",
 };
 
 function NavGroup({
@@ -178,7 +155,6 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 	];
 
 	const navReportes: DashboardNavItem[] = [
-		{ title: "Reportes", url: "/reportes", icon: IconChartBar },
 		...(hasPermissionOrSystemAdmin(
 			user?.permissions,
 			PERMISSION_KEYS.USERS_READ,
@@ -186,7 +162,6 @@ function DashboardSidebar({ currentPath }: { currentPath: string }) {
 		)
 			? [{ title: "Usuarios", url: "/usuarios", icon: IconUsers }]
 			: []),
-		{ title: "Configuracion", url: "/configuracion", icon: IconSettings },
 	];
 
 	const navCatalogo: DashboardNavItem[] = [

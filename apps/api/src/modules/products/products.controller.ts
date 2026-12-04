@@ -67,7 +67,6 @@ export class ProductsController {
 		const filters: ProductFilters = {
 			search: query.search,
 			status: query.status as ProductFilters["status"],
-			categoryId: query.categoryId,
 			brandId: query.brandId,
 			supplierId: query.supplierId,
 			page: query.page ? Number(query.page) : undefined,

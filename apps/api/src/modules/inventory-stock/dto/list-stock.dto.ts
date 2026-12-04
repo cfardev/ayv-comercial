@@ -5,7 +5,6 @@ const VALID_SORT_ORDERS = ["asc", "desc"] as const;
 const VALID_SORT_FIELDS = [
 	"code",
 	"name",
-	"categoryName",
 	"brandName",
 	"supplierName",
 	"currentStock",
@@ -18,10 +17,6 @@ export class ListStockDto {
 	@IsOptional()
 	@IsString()
 	search?: string;
-
-	@IsOptional()
-	@IsString()
-	categoryId?: string;
 
 	@IsOptional()
 	@IsString()

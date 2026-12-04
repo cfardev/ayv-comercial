@@ -51,7 +51,6 @@ export class InventoryStockController {
 	): Promise<PaginatedResult<StockEntity>> {
 		const filters: StockFilters = {
 			search: query.search,
-			categoryId: query.categoryId,
 			brandId: query.brandId,
 			supplierId: query.supplierId,
 			stockStatus: query.stockStatus as StockFilters["stockStatus"],

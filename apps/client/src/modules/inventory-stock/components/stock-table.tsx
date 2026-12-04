@@ -123,13 +123,6 @@ function TableHeadRow({
 				onSort={onSort}
 			/>
 			<SortableHead
-				label="Categoría"
-				column="categoryName"
-				sortBy={sortBy}
-				sortOrder={sortOrder}
-				onSort={onSort}
-			/>
-			<SortableHead
 				label="Marca"
 				column="brandName"
 				sortBy={sortBy}
@@ -198,7 +191,7 @@ export function StockTable({
 	sortOrder,
 	onSort,
 }: StockTableProps) {
-	const colCount = canViewCost ? 10 : 9;
+	const colCount = canViewCost ? 9 : 8;
 
 	if (isLoading) {
 		return (
@@ -264,9 +257,6 @@ export function StockTable({
 							<TableCell className="font-mono text-sm">{item.code}</TableCell>
 							<TableCell className="font-medium truncate max-w-[200px]">
 								{item.name}
-							</TableCell>
-							<TableCell className="text-muted-foreground">
-								{item.categoryName}
 							</TableCell>
 							<TableCell className="text-muted-foreground truncate max-w-[140px]">
 								{item.brandName ?? "—"}

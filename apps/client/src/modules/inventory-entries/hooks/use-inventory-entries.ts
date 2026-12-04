@@ -1,7 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { authFetch } from "@/lib/auth-fetch.js";
 import type {
-	CreateInventoryEntryPayload,
 	InventoryEntry,
 	InventoryEntryFilters,
 	PaginatedResponse,
@@ -9,8 +8,6 @@ import type {
 
 const API_BASE = "/api";
 export const inventoryEntriesQueryKeyRoot = ["inventory-entries"] as const;
-const productsQueryKeyRoot = ["products"] as const;
-const purchaseOrdersQueryKeyRoot = ["purchase-orders"] as const;
 
 async function fetchInventoryEntries(
 	filters: InventoryEntryFilters,
@@ -48,22 +45,6 @@ async function fetchInventoryEntry(id: string): Promise<InventoryEntry> {
 	return response.json() as Promise<InventoryEntry>;
 }
 
-async function createInventoryEntry(
-	payload: CreateInventoryEntryPayload,
-): Promise<InventoryEntry> {
-	const response = await authFetch(`${API_BASE}/inventory/entries`, {
-		method: "POST",
-		body: JSON.stringify(payload),
-	});
-	if (!response.ok) {
-		const error = await response.json().catch(() => ({}));
-		throw new Error(
-			(error as { message?: string }).message ?? "Error al crear entrada",
-		);
-	}
-	return response.json() as Promise<InventoryEntry>;
-}
-
 export function useInventoryEntries(filters: InventoryEntryFilters) {
 	return useQuery({
 		queryKey: [...inventoryEntriesQueryKeyRoot, filters],
@@ -76,23 +57,5 @@ export function useInventoryEntry(id: string | null) {
 		queryKey: [...inventoryEntriesQueryKeyRoot, "detail", id],
 		queryFn: () => fetchInventoryEntry(id as string),
 		enabled: Boolean(id),
-	});
-}
-
-export function useCreateInventoryEntry() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: createInventoryEntry,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({
-				queryKey: inventoryEntriesQueryKeyRoot,
-			});
-			void queryClient.invalidateQueries({
-				queryKey: productsQueryKeyRoot,
-			});
-			void queryClient.invalidateQueries({
-				queryKey: purchaseOrdersQueryKeyRoot,
-			});
-		},
 	});
 }

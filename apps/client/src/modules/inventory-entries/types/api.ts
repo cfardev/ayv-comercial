@@ -11,7 +11,6 @@ export interface InventoryEntryItem {
 export interface InventoryEntry {
 	id: string;
 	entryNumber: string;
-	purchaseOrderId: string;
 	referenceNumber: string;
 	supplierName: string;
 	entryDate: string;
@@ -36,16 +35,4 @@ export interface PaginatedResponse<T> {
 	page: number;
 	limit: number;
 	totalPages: number;
-}
-
-export interface CreateInventoryEntryPayload {
-	purchaseOrderId: string;
-	entryDate?: string;
-	notes?: string;
-	items: Array<{
-		productId: string;
-		quantityReceived: number;
-		lotNumber?: string;
-		expirationDate?: string;
-	}>;
 }

@@ -1,7 +1,7 @@
 ---
 id: T-001
 title: Eliminar módulos fuera del diseño (categorías, órdenes de compra, pedidos/despacho)
-status: todo
+status: done
 phase: 0
 depends_on: []
 parallel_safe: false
@@ -62,4 +62,23 @@ pnpm run verify
 
 ## Notas de cierre
 
-_(Las llena el trabajador: qué hizo, qué dejó pendiente y por qué.)_
+**Hecho**
+- API: borrados `modules/categories` y `modules/purchase-orders`; fuera de `app.module.ts`; quitadas las claves `CATEGORIES_*` y `PURCHASE_ORDERS_*` de `permission-keys.ts` y `ROLE_PERMISSIONS`.
+- API `products`: quitado el filtro `categoryId`, el include `category`, `categoryId`/`categoryName` de la entidad, `categoryId` del DTO de update y la validación de categoría al reactivar.
+- API `inventory-stock` (fuera de `touches`, mínimo): quitados el `JOIN categories` del SQL crudo, el filtro/orden por categoría y `categoryName`. Hacía falta porque es SQL crudo: cuando T-002 borre la tabla, el typecheck no lo detectaría y fallaría en ejecución.
+- Cliente: borrados `modules/categories`, `modules/purchase-orders`, `categorias-page`, `purchase-order-create-page`, `purchase-orders-page`, `dev-todo-page`; rutas `pedidos`, `despachos`, `purchase-orders*`, `categorias`, `dev/todo`, `inventory/stock` (duplicada) y todos los `Placeholder` (`inventario`, `reportes`, `configuracion`, según `05-ui.md`: "cualquier Placeholder restante"), junto con sus entradas de menú y títulos.
+- Cliente productos y existencias: quitados el campo de categoría del formulario, la columna de las tablas, los filtros y los tipos. La prop `active` de `ProductForm` solo servía para autoseleccionar la categoría, así que también se quitó.
+- Entradas (cliente, fuera de `touches`, mínimo): borrados `create-entry-form.tsx` e `inventory-entry-create-page.tsx`, la ruta `inventario/entries/nuevo`, el botón "Nueva entrada" (`TODO(T-010)`), el hook `useCreateInventoryEntry` y `purchaseOrderId` de los tipos. El listado sigue funcionando.
+- `login-form.tsx`: las redirecciones por rol apuntaban a rutas borradas (`/despachos`, `/reportes`, `/inventario`). Ahora van a `/`, `/` e `/inventario/stock`. T-003/T-004 rehacen esto.
+- `dashboard-home-page.tsx` (maqueta estática): renombrado `stockCategorias` → `stockLevels` y sus textos. La maqueta todavía muestra tarjetas de "Pedidos" y "Despachos" con datos falsos; las reemplaza T-003.
+
+**Referencias que quedan (`grep` del criterio 1), obligadas por el schema actual**
+- `products`: `CreateProductDto.categoryId` + `assertCategoryActive` + `categoryId` en `create`, porque `Product.categoryId` sigue siendo obligatorio en `schema.prisma`. Marcadas con `TODO(T-002)`.
+- `inventory-entries` (API): todo el flujo de creación por orden de compra y el include `purchaseOrder` (de donde salen `referenceNumber` y `supplierName` del listado), porque `InventoryEntry.purchaseOrderId` es obligatorio. Marcado con `TODO(T-010)`.
+- En el cliente no queda ninguna referencia.
+
+**Efectos temporales hasta T-002**
+- Crear un producto desde la UI falla con 400 porque el formulario ya no envía `categoryId` y la API lo exige. Editar sí funciona.
+- No se pueden registrar entradas desde la UI (pantalla deshabilitada hasta T-010).
+
+**Sin tests nuevos**: el ticket no implementa reglas BR-…. `pnpm run verify` en verde (API: 9 tests; cliente: 20 tests).

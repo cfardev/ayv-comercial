@@ -95,7 +95,7 @@ const estadoBadge = {
 	},
 };
 
-const stockCategorias = [
+const stockLevels = [
 	{ nombre: "Refrigeradores", actual: 45, capacidad: 60, porcentaje: 75 },
 	{ nombre: "Lavadoras", actual: 28, capacidad: 50, porcentaje: 56 },
 	{ nombre: "Microondas", actual: 12, capacidad: 80, porcentaje: 15 },
@@ -207,7 +207,7 @@ function StockLevel({
 	actual,
 	capacidad,
 	porcentaje,
-}: (typeof stockCategorias)[number]) {
+}: (typeof stockLevels)[number]) {
 	const isLow = porcentaje < 30;
 	const isGood = porcentaje >= 70;
 	return (
@@ -272,7 +272,7 @@ export function DashboardHomePage() {
 					title="Stock bajo"
 					value="3"
 					change="+1"
-					changeLabel="categorias"
+					changeLabel="productos"
 					icon={IconAlertTriangle}
 					positive={false}
 					colorKey="stock"
@@ -345,11 +345,11 @@ export function DashboardHomePage() {
 				<Card className="lg:col-span-2">
 					<CardHeader>
 						<CardTitle>Nivel de inventario</CardTitle>
-						<CardDescription>Capacidad por categoria</CardDescription>
+						<CardDescription>Capacidad por linea de producto</CardDescription>
 					</CardHeader>
 					<CardContent>
 						<div className="flex flex-col gap-4">
-							{stockCategorias.map((cat) => (
+							{stockLevels.map((cat) => (
 								<StockLevel key={cat.nombre} {...cat} />
 							))}
 						</div>

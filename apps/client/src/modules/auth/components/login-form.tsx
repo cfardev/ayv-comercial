@@ -10,9 +10,9 @@ import { loginSchema } from "../types/schema.js";
 const ROLE_DASHBOARD_MAP: Record<string, string> = {
 	ADMIN: "/",
 	SELLER: "/",
-	INVENTORY_MANAGER: "/inventario",
-	DISPATCH_MANAGER: "/despachos",
-	OWNER_MANAGER: "/reportes",
+	INVENTORY_MANAGER: "/inventario/stock",
+	DISPATCH_MANAGER: "/",
+	OWNER_MANAGER: "/",
 };
 
 export function LoginFormComponent() {

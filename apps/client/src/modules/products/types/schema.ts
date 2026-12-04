@@ -19,7 +19,6 @@ export const productFormSchema = z
 		description: z.string().max(2000, "Máximo 2000 caracteres").optional(),
 		cost: z.coerce.number().min(0.01, "El costo debe ser mayor a 0"),
 		price: z.coerce.number().min(0.01, "El precio debe ser mayor a 0"),
-		categoryId: z.string().min(1, "Elige una categoría"),
 		supplierId: z.string().min(1, "Elige un proveedor"),
 		brandMode: z.enum(["existing", "new"]),
 		brandId: z.string(),

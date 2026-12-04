@@ -4,7 +4,6 @@ export interface StockItem {
 	id: string;
 	code: string;
 	name: string;
-	categoryName: string;
 	brandName: string | null;
 	supplierName: string;
 	currentStock: number;
@@ -17,7 +16,6 @@ export interface StockItem {
 
 export interface StockFilters {
 	search?: string;
-	categoryId?: string;
 	brandId?: string;
 	supplierId?: string;
 	stockStatus?: StockStatus;
