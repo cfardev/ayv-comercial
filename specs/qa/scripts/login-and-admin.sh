@@ -26,14 +26,14 @@ DATABASE_URL="$URL" PORT=$PORT_API NODE_ENV=production LOG_PRETTY=false LOG_AUTO
 API_PID=$!
 for _ in $(seq 1 60); do curl -s -o /dev/null "$BASE/api" && break; sleep 0.5; done
 kill -0 "$API_PID"  # a port already taken would leave curl talking to another server
-# Locally curl is the one trusted proxy hop, so X-Forwarded-For stands in for Railway's client IP.
-login() { curl -s -o "$WORK/body" -w '%{http_code}' -X POST "$BASE/api/auth/login" -H 'content-type: application/json' -H "x-forwarded-for: $1" -d "$2"; }
+# X-Real-IP stands in for the client IP that Railway's edge sets; $3 is an optional spoofed X-Forwarded-For.
+login() { curl -s -o "$WORK/body" -w '%{http_code}' -X POST "$BASE/api/auth/login" -H 'content-type: application/json' -H "x-real-ip: $1" -H "x-forwarded-for: ${3:-$1}" -d "$2"; }
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (got $2, want $3)"; fail=1; fi; }
 nobody='{"username":"qa.nadie","password":"x"}'
 for i in $(seq 1 10); do check "attempt $i from 203.0.113.7 reaches the password check" "$(login 203.0.113.7 "$nobody")" 401; done
-# A client-sent X-Forwarded-For entry is ignored: Railway appends the real IP after it, and only that one counts.
-check "attempt 11 from 203.0.113.7, with a spoofed entry in front, is throttled" "$(login "1.2.3.4, 203.0.113.7" "$nobody")" 429
+# A client-sent X-Forwarded-For is ignored: Railway passes it through untouched, only X-Real-IP counts.
+check "attempt 11 from 203.0.113.7, with a spoofed X-Forwarded-For, is throttled" "$(login 203.0.113.7 "$nobody" 1.2.3.4)" 429
 check "429 message is in Spanish" "$(node -p "JSON.parse(require('fs').readFileSync('$WORK/body', 'utf8')).message")" "Demasiados intentos. Espera un minuto."
 check "admin from 198.51.100.9 still signs in" "$(login 198.51.100.9 '{"username":"admin","password":"Ayv12345"}')" 200
 check "login logs carry the client IP" "$(grep -c '"ip":"203.0.113.7".*user not found' "$WORK/api.log")" 10

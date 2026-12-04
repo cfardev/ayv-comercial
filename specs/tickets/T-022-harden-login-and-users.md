@@ -87,3 +87,5 @@ Cerrar dos pendientes de seguridad que el QA final (T-021) dejó abiertos porque
 - (a) Variable `LOGIN_THROTTLE_LIMIT` que solo `run-all.sh` sube. Elegida y recomendada: 2 líneas, sin tocar los scripts de prueba, y producción queda en 10.
 - (b) Que los scripts manden un `X-Forwarded-For` distinto en cada login. No agrega nada a la API, pero toca `lib.mjs`, `perms.mjs` y `tour.mjs` (este último también lo toca T-024).
 - (c) Esperar 60 s entre pasos de `run-all.sh`. Más lento, y el recorrido hace hasta 8 logins por navegador.
+
+**Seguimiento del orquestador (tras el deploy):** en Railway, 12 logins fallidos con un `X-Forwarded-For` falso distinto cada uno dieron 401 las 12 veces: el proxy no agrega la IP real a `X-Forwarded-For`, así que con `trust proxy` 1 el cliente elegía su `req.ip` y esquivaba el límite. Se quitó `trust proxy` y `req.ip` sale de `X-Real-IP`, que pone el edge de Railway (`apps/api/src/common/utils/client-ip.ts`, con test). `specs/qa/scripts/login-and-admin.sh` ahora simula ese encabezado.
