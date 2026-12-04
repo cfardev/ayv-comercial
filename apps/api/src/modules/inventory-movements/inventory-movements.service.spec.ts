@@ -32,15 +32,13 @@ describe("InventoryMovementsService", () => {
 		quantity: 10,
 		previousQuantity: 0,
 		newQuantity: 10,
-		reason: null,
 		referenceId: "ref-1",
 		referenceType: "INVENTORY_ENTRY",
 		userId: actorId,
 		createdAt: new Date("2025-01-15T10:00:00Z"),
 		product: {
-			code: "PROD-001",
+			barcode: "PROD-001",
 			name: "Product One",
-			supplier: { name: "Supplier A" },
 		},
 		user: { fullName: "Test User" },
 	};

@@ -1,16 +1,16 @@
+import type { MovementType } from "../../../../generated/prisma/client.js";
+
 export class InventoryMovementEntity {
 	id!: string;
 	productId!: string;
 	productCode!: string;
 	productName!: string;
-	supplierName?: string;
-	type!: "ENTRY" | "EXIT" | "ADJUSTMENT";
+	type!: MovementType;
 	quantity!: number;
-	previousQuantity!: number | null;
-	newQuantity!: number | null;
-	reason?: string | null;
-	referenceId?: string | null;
-	referenceType?: string | null;
+	previousQuantity!: number;
+	newQuantity!: number;
+	referenceId!: string;
+	referenceType!: string;
 	userId!: string;
 	userFullName!: string;
 	createdAt!: Date;

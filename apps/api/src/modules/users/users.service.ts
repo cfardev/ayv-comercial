@@ -21,7 +21,7 @@ const BCRYPT_ROUNDS = 12;
 type UserRow = {
 	id: string;
 	fullName: string;
-	email: string;
+	email: string | null;
 	status: UserStatus;
 	role: UserRole;
 	failedAttempts: number;
@@ -55,6 +55,7 @@ export class UsersService {
 		const user = await this.prisma.user.create({
 			data: {
 				fullName: dto.fullName,
+				username: dto.email, // TODO(T-005): take the username from the form
 				email: dto.email,
 				password: hashedPassword,
 				role: dto.role,

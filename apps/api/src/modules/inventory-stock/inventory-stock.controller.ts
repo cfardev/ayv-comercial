@@ -52,7 +52,6 @@ export class InventoryStockController {
 		const filters: StockFilters = {
 			search: query.search,
 			brandId: query.brandId,
-			supplierId: query.supplierId,
 			stockStatus: query.stockStatus as StockFilters["stockStatus"],
 			isActive: query.isActive as StockFilters["isActive"],
 			sortBy: query.sortBy,

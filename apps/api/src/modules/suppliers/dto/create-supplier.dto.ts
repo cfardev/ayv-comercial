@@ -15,7 +15,7 @@ export class CreateSupplierDto {
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(30)
-	taxId!: string;
+	ruc!: string;
 
 	@IsOptional()
 	@IsString()
@@ -36,9 +36,4 @@ export class CreateSupplierDto {
 	@IsString()
 	@MaxLength(255)
 	address?: string;
-
-	@IsOptional()
-	@IsString()
-	@MaxLength(500)
-	commercialConditions?: string;
 }

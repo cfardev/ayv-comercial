@@ -18,7 +18,7 @@ export class UpdateSupplierDto {
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(30)
-	taxId?: string;
+	ruc?: string;
 
 	@IsOptional()
 	@ValidateIf((_, value: string | null | undefined) => value !== null)
@@ -43,10 +43,4 @@ export class UpdateSupplierDto {
 	@IsString()
 	@MaxLength(255)
 	address?: string | null;
-
-	@IsOptional()
-	@ValidateIf((_, value: string | null | undefined) => value !== null)
-	@IsString()
-	@MaxLength(500)
-	commercialConditions?: string | null;
 }

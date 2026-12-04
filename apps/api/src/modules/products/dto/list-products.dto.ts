@@ -15,10 +15,6 @@ export class ListProductsDto {
 
 	@IsOptional()
 	@IsString()
-	supplierId?: string;
-
-	@IsOptional()
-	@IsString()
 	minPrice?: string;
 
 	@IsOptional()

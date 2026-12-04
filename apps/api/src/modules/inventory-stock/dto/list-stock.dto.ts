@@ -6,7 +6,6 @@ const VALID_SORT_FIELDS = [
 	"code",
 	"name",
 	"brandName",
-	"supplierName",
 	"currentStock",
 	"minStock",
 	"stockStatus",
@@ -21,10 +20,6 @@ export class ListStockDto {
 	@IsOptional()
 	@IsString()
 	brandId?: string;
-
-	@IsOptional()
-	@IsString()
-	supplierId?: string;
 
 	@IsOptional()
 	@IsString()

@@ -18,7 +18,7 @@ export class CreateProductDto {
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(50)
-	code!: string;
+	barcode!: string;
 
 	@IsString()
 	@IsNotEmpty()
@@ -28,7 +28,7 @@ export class CreateProductDto {
 	@IsOptional()
 	@IsString()
 	@MaxLength(2000)
-	description?: string;
+	features?: string;
 
 	@Type(() => Number)
 	@IsNumber()
@@ -39,15 +39,6 @@ export class CreateProductDto {
 	@IsNumber()
 	@Min(0.01)
 	price!: number;
-
-	// TODO(T-002): drop with the Category model.
-	@IsString()
-	@IsNotEmpty()
-	categoryId!: string;
-
-	@IsString()
-	@IsNotEmpty()
-	supplierId!: string;
 
 	@IsIn(["existing", "new"])
 	brandMode!: "existing" | "new";
@@ -69,13 +60,8 @@ export class CreateProductDto {
 	images!: ProductImageInputDto[];
 
 	@IsOptional()
-	@IsString()
-	@MaxLength(20)
-	unitOfMeasure?: string;
-
-	@IsOptional()
 	@Type(() => Number)
 	@IsInt()
 	@Min(0)
-	minimumStock?: number;
+	lowStockThreshold?: number;
 }

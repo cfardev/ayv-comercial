@@ -1,11 +1,13 @@
+import type { CustomerType } from "../../../../generated/prisma/client.js";
+
 export class CustomerEntity {
 	id!: string;
-	personType!: "NATURAL" | "JURIDICA";
-	fullName!: string;
-	taxId!: string;
+	type!: CustomerType;
+	name!: string;
+	idCard!: string | null;
+	ruc!: string | null;
+	phone!: string;
 	address!: string | null;
-	phone!: string | null;
-	email!: string | null;
 	isActive!: boolean;
 	createdAt!: Date;
 	updatedAt!: Date;

@@ -12,7 +12,6 @@ const VALID_SORT_COLUMNS = new Set([
 	"code",
 	"name",
 	"brandName",
-	"supplierName",
 	"currentStock",
 	"minStock",
 	"stockStatus",
@@ -25,8 +24,7 @@ interface StockComputedRow {
 	product_id: string;
 	product_code: string;
 	product_name: string;
-	brand_name: string | null;
-	supplier_name: string | null;
+	brand_name: string;
 	product_cost: string;
 	product_price: string;
 	minimum_stock: number;
@@ -34,6 +32,7 @@ interface StockComputedRow {
 	current_stock: number;
 }
 
+// TODO(T-009): per-warehouse quantities and derived status; this sums both warehouses.
 @Injectable()
 export class InventoryStockService {
 	constructor(private readonly prisma: PrismaService) {}
@@ -53,8 +52,7 @@ export class InventoryStockService {
 			id: row.product_id,
 			code: row.product_code,
 			name: row.product_name,
-			brandName: row.brand_name ?? null,
-			supplierName: row.supplier_name ?? "Proveedor no disponible",
+			brandName: row.brand_name,
 			currentStock,
 			minStock: row.minimum_stock,
 			stockStatus: this.computeStockStatus(currentStock, row.minimum_stock),
@@ -78,7 +76,7 @@ export class InventoryStockService {
 		let idx = 1;
 
 		if (filters.search) {
-			clauses.push(`(p.code ILIKE $${idx} OR p.name ILIKE $${idx})`);
+			clauses.push(`(p.barcode ILIKE $${idx} OR p.name ILIKE $${idx})`);
 			params.push(`%${filters.search}%`);
 			idx++;
 		}
@@ -95,16 +93,10 @@ export class InventoryStockService {
 			idx++;
 		}
 
-		if (filters.supplierId) {
-			clauses.push(`p.supplier_id = $${idx}`);
-			params.push(filters.supplierId);
-			idx++;
-		}
-
 		if (filters.stockStatus) {
 			const stockCase =
 				"CASE WHEN COALESCE(s.current_stock, 0) = 0 THEN 'OUT_OF_STOCK' " +
-				"WHEN COALESCE(s.current_stock, 0) < p.minimum_stock THEN 'LOW' " +
+				"WHEN COALESCE(s.current_stock, 0) < p.low_stock_threshold THEN 'LOW' " +
 				"ELSE 'NORMAL' END";
 			clauses.push(`${stockCase} = $${idx}`);
 			params.push(filters.stockStatus);
@@ -135,23 +127,21 @@ export class InventoryStockService {
 
 		switch (sortBy) {
 			case "code":
-				return `ORDER BY p.code ${sortOrder}`;
+				return `ORDER BY p.barcode ${sortOrder}`;
 			case "name":
 				return `ORDER BY p.name ${sortOrder}`;
 			case "brandName":
 				return `ORDER BY b.name ${sortOrder}`;
-			case "supplierName":
-				return `ORDER BY sup.name ${sortOrder}`;
 			case "updatedAt":
 				return `ORDER BY p.updated_at ${sortOrder}`;
 			case "minStock":
-				return `ORDER BY p.minimum_stock ${sortOrder}`;
+				return `ORDER BY p.low_stock_threshold ${sortOrder}`;
 			case "currentStock":
 				return `ORDER BY COALESCE(s.current_stock, 0) ${sortOrder}`;
 			case "stockStatus": {
 				// OUT_OF_STOCK=0, LOW=1, NORMAL=2 for consistent ordering
 				const dir = sortOrder === "DESC" ? "DESC" : "ASC";
-				return `ORDER BY (CASE WHEN COALESCE(s.current_stock, 0) = 0 THEN 0 WHEN COALESCE(s.current_stock, 0) < p.minimum_stock THEN 1 ELSE 2 END) ${dir}`;
+				return `ORDER BY (CASE WHEN COALESCE(s.current_stock, 0) = 0 THEN 0 WHEN COALESCE(s.current_stock, 0) < p.low_stock_threshold THEN 1 ELSE 2 END) ${dir}`;
 			}
 			default:
 				return `ORDER BY p.name ASC`;
@@ -171,21 +161,19 @@ export class InventoryStockService {
 		const query = `
 			SELECT
 				p.id          AS product_id,
-				p.code        AS product_code,
+				p.barcode     AS product_code,
 				p.name        AS product_name,
 				b.name        AS brand_name,
-				sup.name      AS supplier_name,
 				p.cost        AS product_cost,
 				p.price       AS product_price,
-				p.minimum_stock,
+				p.low_stock_threshold AS minimum_stock,
 				p.updated_at,
 				COALESCE(s.current_stock, 0) AS current_stock
 			FROM products p
-			LEFT JOIN brands b ON b.id = p.brand_id
-			LEFT JOIN suppliers sup ON sup.id = p.supplier_id
+			JOIN brands b ON b.id = p.brand_id
 			LEFT JOIN (
-				SELECT product_id, SUM(quantity) AS current_stock
-				FROM inventory
+				SELECT product_id, SUM(quantity)::int AS current_stock
+				FROM stocks
 				GROUP BY product_id
 			) s ON s.product_id = p.id
 			${whereClause}
@@ -198,8 +186,8 @@ export class InventoryStockService {
 			SELECT COUNT(*)::int AS total
 			FROM products p
 			LEFT JOIN (
-				SELECT product_id, SUM(quantity) AS current_stock
-				FROM inventory
+				SELECT product_id, SUM(quantity)::int AS current_stock
+				FROM stocks
 				GROUP BY product_id
 			) s ON s.product_id = p.id
 			${whereClause}
@@ -233,7 +221,6 @@ export class InventoryStockService {
 			where: { id },
 			include: {
 				brand: { select: { name: true } },
-				supplier: { select: { name: true } },
 			},
 		});
 		if (!row) {
@@ -257,26 +244,24 @@ export class InventoryStockService {
 	/** Adapter for Prisma-based findOne (keeps existing pattern). */
 	private toStockEntityPrisma(row: {
 		id: string;
-		code: string;
+		barcode: string;
 		name: string;
-		brand: { name: string } | null;
-		supplier: { name: string };
+		brand: { name: string };
 		cost: Prisma.Decimal;
 		price: Prisma.Decimal;
-		minimumStock: number;
+		lowStockThreshold: number;
 		updatedAt: Date;
 		_stockCurrent: number;
 	}): StockEntity {
 		const currentStock = row._stockCurrent;
 		return {
 			id: row.id,
-			code: row.code,
+			code: row.barcode,
 			name: row.name,
-			brandName: row.brand?.name ?? null,
-			supplierName: row.supplier?.name ?? "Proveedor no disponible",
+			brandName: row.brand.name,
 			currentStock,
-			minStock: row.minimumStock,
-			stockStatus: this.computeStockStatus(currentStock, row.minimumStock),
+			minStock: row.lowStockThreshold,
+			stockStatus: this.computeStockStatus(currentStock, row.lowStockThreshold),
 			cost: row.cost.toString(),
 			price: row.price.toString(),
 			updatedAt: row.updatedAt,
@@ -288,7 +273,7 @@ export class InventoryStockService {
 	): Promise<Map<string, number>> {
 		if (productIds.length === 0) return new Map();
 
-		const rows = await this.prisma.inventory.groupBy({
+		const rows = await this.prisma.stock.groupBy({
 			by: ["productId"],
 			where: { productId: { in: productIds } },
 			_sum: { quantity: true },

@@ -16,17 +16,15 @@ interface MovementQueryRow {
 	productId: string;
 	type: MovementType;
 	quantity: number;
-	previousQuantity: number | null;
-	newQuantity: number | null;
-	reason: string | null;
-	referenceId: string | null;
-	referenceType: string | null;
+	previousQuantity: number;
+	newQuantity: number;
+	referenceId: string;
+	referenceType: string;
 	userId: string;
 	createdAt: Date;
 	product: {
-		code: string;
+		barcode: string;
 		name: string;
-		supplier: { name: string } | null;
 	};
 	user: {
 		fullName: string;
@@ -41,14 +39,12 @@ export class InventoryMovementsService {
 		return {
 			id: row.id,
 			productId: row.productId,
-			productCode: row.product.code,
+			productCode: row.product.barcode,
 			productName: row.product.name,
-			supplierName: row.product.supplier?.name,
 			type: row.type,
 			quantity: row.quantity,
 			previousQuantity: row.previousQuantity,
 			newQuantity: row.newQuantity,
-			reason: row.reason,
 			referenceId: row.referenceId,
 			referenceType: row.referenceType,
 			userId: row.userId,
@@ -84,12 +80,8 @@ export class InventoryMovementsService {
 			where.productId = filters.productId;
 		}
 
-		if (filters.supplierId) {
-			where.product = {
-				supplierId: filters.supplierId,
-				...(filters.includeInactiveProducts !== true ? { status: true } : {}),
-			};
-		} else if (filters.includeInactiveProducts !== true) {
+		// TODO(T-016): warehouse filter and per-row warehouse.
+		if (filters.includeInactiveProducts !== true) {
 			// Default: only show movements for active products
 			where.product = { status: true };
 		}
@@ -147,16 +139,14 @@ export class InventoryMovementsService {
 					quantity: true,
 					previousQuantity: true,
 					newQuantity: true,
-					reason: true,
 					referenceId: true,
 					referenceType: true,
 					userId: true,
 					createdAt: true,
 					product: {
 						select: {
-							code: true,
+							barcode: true,
 							name: true,
-							supplier: { select: { name: true } },
 						},
 					},
 					user: { select: { fullName: true } },
@@ -176,7 +166,6 @@ export class InventoryMovementsService {
 						startDate: filters.startDate,
 						endDate: filters.endDate,
 						productId: filters.productId,
-						supplierId: filters.supplierId,
 						createdBy: filters.createdBy,
 					},
 					total,
@@ -209,16 +198,14 @@ export class InventoryMovementsService {
 				quantity: true,
 				previousQuantity: true,
 				newQuantity: true,
-				reason: true,
 				referenceId: true,
 				referenceType: true,
 				userId: true,
 				createdAt: true,
 				product: {
 					select: {
-						code: true,
+						barcode: true,
 						name: true,
-						supplier: { select: { name: true } },
 					},
 				},
 				user: { select: { fullName: true } },
@@ -240,6 +227,6 @@ export class InventoryMovementsService {
 			},
 		});
 
-		return this.toEntity(row as MovementQueryRow);
+		return this.toEntity(row);
 	}
 }

@@ -7,7 +7,7 @@ export class ListCustomersDto {
 
 	@IsOptional()
 	@IsString()
-	personType?: string;
+	type?: string;
 
 	@IsOptional()
 	@IsString()

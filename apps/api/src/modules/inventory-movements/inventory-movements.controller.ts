@@ -32,7 +32,6 @@ export class InventoryMovementsController {
 			startDate: query.startDate,
 			endDate: query.endDate,
 			productId: query.productId,
-			supplierId: query.supplierId,
 			createdBy: query.createdBy,
 			includeInactiveProducts: query.includeInactiveProducts === "true",
 			sortBy: query.sortBy,

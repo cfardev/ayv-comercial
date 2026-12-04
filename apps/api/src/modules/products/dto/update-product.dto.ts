@@ -17,7 +17,7 @@ export class UpdateProductDto {
 	@IsOptional()
 	@IsString()
 	@MaxLength(50)
-	code?: string;
+	barcode?: string;
 
 	@IsOptional()
 	@IsString()
@@ -27,7 +27,7 @@ export class UpdateProductDto {
 	@IsOptional()
 	@IsString()
 	@MaxLength(2000)
-	description?: string;
+	features?: string;
 
 	@IsOptional()
 	@Type(() => Number)
@@ -40,11 +40,6 @@ export class UpdateProductDto {
 	@IsNumber()
 	@Min(0.01)
 	price?: number;
-
-	@IsOptional()
-	@IsString()
-	@IsNotEmpty()
-	supplierId?: string;
 
 	@IsOptional()
 	@ValidateNested({ each: true })
@@ -67,13 +62,8 @@ export class UpdateProductDto {
 	newBrandName?: string;
 
 	@IsOptional()
-	@IsString()
-	@MaxLength(20)
-	unitOfMeasure?: string;
-
-	@IsOptional()
 	@Type(() => Number)
 	@IsInt()
 	@Min(0)
-	minimumStock?: number;
+	lowStockThreshold?: number;
 }

@@ -4,7 +4,11 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common";
-import { Prisma } from "../../../generated/prisma/client.js";
+import {
+	Prisma,
+	type Product,
+	type ProductImage,
+} from "../../../generated/prisma/client.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
 import type { CreateProductDto } from "./dto/create-product.dto.js";
 import type { UpdatePricingDto } from "./dto/update-pricing.dto.js";
@@ -23,48 +27,28 @@ import type {
 export class ProductsService {
 	constructor(private readonly prisma: PrismaService) {}
 
-	private toProductEntity(row: {
-		id: string;
-		code: string;
-		name: string;
-		description: string | null;
-		cost: Prisma.Decimal;
-		price: Prisma.Decimal;
-		status: boolean;
-		brandId: string | null;
-		supplierId: string | null;
-		unitOfMeasure: string | null;
-		minimumStock: number;
-		createdAt: Date;
-		updatedAt: Date;
-		brand: { name: string } | null;
-		supplier: { name: string } | null;
-		images: {
-			id: string;
-			url: string;
-			fileKey: string | null;
-			sortOrder: number;
-			createdAt: Date;
-		}[];
-		_stockCurrent?: number;
-	}): ProductEntity {
+	private toProductEntity(
+		row: Product & {
+			brand: { name: string };
+			images: ProductImage[];
+			_stockCurrent?: number;
+		},
+	): ProductEntity {
 		const sortedImages = [...row.images].sort(
 			(a, b) => a.sortOrder - b.sortOrder,
 		);
 		return {
 			id: row.id,
-			code: row.code,
+			barcode: row.barcode,
 			name: row.name,
-			description: row.description,
+			features: row.features,
 			cost: row.cost.toString(),
 			price: row.price.toString(),
 			status: row.status,
 			brandId: row.brandId,
-			brandName: row.brand?.name ?? null,
-			supplierId: row.supplierId ?? "",
-			supplierName: row.supplier?.name ?? "Proveedor no disponible",
-			unitOfMeasure: row.unitOfMeasure,
-			minimumStock: row.minimumStock,
+			brandName: row.brand.name,
+			warrantyMonths: row.warrantyMonths,
+			lowStockThreshold: row.lowStockThreshold,
 			stockCurrent: row._stockCurrent ?? 0,
 			images: sortedImages.map((img) => ({
 				id: img.id,
@@ -149,58 +133,25 @@ export class ProductsService {
 		}
 	}
 
-	private async assertCodeUnique(
-		code: string,
+	private async assertBarcodeUnique(
+		barcode: string,
 		excludeId?: string,
 	): Promise<void> {
 		const existing = await this.prisma.product.findFirst({
 			where: {
-				code: { equals: code },
+				barcode: { equals: barcode },
 				...(excludeId ? { id: { not: excludeId } } : {}),
 			},
 		});
 		if (existing) {
 			throw new ConflictException(
-				`Ya existe un producto con el código "${code}".`,
-			);
-		}
-	}
-
-	// TODO(T-002): drop with the Category model; Product.categoryId is still required by the schema.
-	private async assertCategoryActive(categoryId: string): Promise<void> {
-		const category = await this.prisma.category.findUnique({
-			where: { id: categoryId },
-		});
-		if (!category) {
-			throw new NotFoundException(
-				`Categoría con id "${categoryId}" no encontrada.`,
-			);
-		}
-		if (!category.status) {
-			throw new BadRequestException(
-				"No se puede asignar una categoría inactiva al producto.",
-			);
-		}
-	}
-
-	private async assertSupplierActive(supplierId: string): Promise<void> {
-		const supplier = await this.prisma.supplier.findUnique({
-			where: { id: supplierId },
-		});
-		if (!supplier) {
-			throw new NotFoundException(
-				`Proveedor con id "${supplierId}" no encontrado.`,
-			);
-		}
-		if (!supplier.status) {
-			throw new BadRequestException(
-				"No se puede asignar un proveedor inactivo al producto.",
+				"Ya existe un producto con ese código de barras",
 			);
 		}
 	}
 
 	/**
-	 * Aggregate stock quantity from Inventory table for given product IDs.
+	 * Aggregate stock quantity across warehouses for given product IDs.
 	 * Returns a Map<productId, totalQuantity>.
 	 */
 	private async aggregateStock(
@@ -208,7 +159,7 @@ export class ProductsService {
 	): Promise<Map<string, number>> {
 		if (productIds.length === 0) return new Map();
 
-		const rows = await this.prisma.inventory.groupBy({
+		const rows = await this.prisma.stock.groupBy({
 			by: ["productId"],
 			where: { productId: { in: productIds } },
 			_sum: { quantity: true },
@@ -232,9 +183,9 @@ export class ProductsService {
 
 		if (filters.search) {
 			where.OR = [
-				{ code: { contains: filters.search, mode: "insensitive" } },
+				{ barcode: { contains: filters.search, mode: "insensitive" } },
 				{ name: { contains: filters.search, mode: "insensitive" } },
-				{ description: { contains: filters.search, mode: "insensitive" } },
+				{ features: { contains: filters.search, mode: "insensitive" } },
 			];
 		}
 
@@ -244,10 +195,6 @@ export class ProductsService {
 
 		if (filters.brandId) {
 			where.brandId = filters.brandId;
-		}
-
-		if (filters.supplierId) {
-			where.supplierId = filters.supplierId;
 		}
 
 		if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
@@ -269,7 +216,6 @@ export class ProductsService {
 				orderBy: { name: "asc" },
 				include: {
 					brand: { select: { name: true } },
-					supplier: { select: { name: true } },
 					images: true,
 				},
 			}),
@@ -298,7 +244,6 @@ export class ProductsService {
 			where: { id },
 			include: {
 				brand: { select: { name: true } },
-				supplier: { select: { name: true } },
 				images: true,
 			},
 		});
@@ -316,9 +261,7 @@ export class ProductsService {
 	}
 
 	async create(dto: CreateProductDto, actorId: string): Promise<ProductEntity> {
-		await this.assertCategoryActive(dto.categoryId);
-		await this.assertSupplierActive(dto.supplierId);
-		await this.assertCodeUnique(dto.code);
+		await this.assertBarcodeUnique(dto.barcode);
 		this.assertPriceAboveCost(dto.cost, dto.price);
 
 		const product = await this.prisma.$transaction(async (tx) => {
@@ -329,17 +272,14 @@ export class ProductsService {
 
 			const p = await tx.product.create({
 				data: {
-					code: dto.code,
+					barcode: dto.barcode,
 					name: dto.name,
-					description: dto.description ?? null,
+					features: dto.features ?? null,
 					cost: new Prisma.Decimal(dto.cost),
 					price: new Prisma.Decimal(dto.price),
 					status: true,
-					categoryId: dto.categoryId,
 					brandId: resolvedBrandId,
-					supplierId: dto.supplierId,
-					unitOfMeasure: dto.unitOfMeasure ?? null,
-					minimumStock: dto.minimumStock ?? 0,
+					lowStockThreshold: dto.lowStockThreshold ?? 0,
 					images: {
 						create: dto.images.map((img, index) => ({
 							url: img.url,
@@ -350,7 +290,6 @@ export class ProductsService {
 				},
 				include: {
 					brand: { select: { name: true } },
-					supplier: { select: { name: true } },
 					images: true,
 				},
 			});
@@ -365,7 +304,7 @@ export class ProductsService {
 				details: {
 					productId: product.id,
 					name: product.name,
-					code: product.code,
+					barcode: product.barcode,
 				},
 			},
 		});
@@ -386,16 +325,12 @@ export class ProductsService {
 			throw new NotFoundException(`Producto con id "${id}" no encontrado.`);
 		}
 
-		if (dto.supplierId !== undefined) {
-			await this.assertSupplierActive(dto.supplierId);
-		}
-
 		const cost = dto.cost ?? Number(existing.cost);
 		const price = dto.price ?? Number(existing.price);
 		this.assertPriceAboveCost(cost, price);
 
-		if (dto.code !== undefined && dto.code !== existing.code) {
-			await this.assertCodeUnique(dto.code, id);
+		if (dto.barcode !== undefined && dto.barcode !== existing.barcode) {
+			await this.assertBarcodeUnique(dto.barcode, id);
 		}
 
 		if (dto.images !== undefined) {
@@ -431,31 +366,22 @@ export class ProductsService {
 			return tx.product.update({
 				where: { id },
 				data: {
-					...(dto.code !== undefined ? { code: dto.code } : {}),
+					...(dto.barcode !== undefined ? { barcode: dto.barcode } : {}),
 					...(dto.name !== undefined ? { name: dto.name } : {}),
-					...(dto.description !== undefined
-						? { description: dto.description }
-						: {}),
+					...(dto.features !== undefined ? { features: dto.features } : {}),
 					...(dto.cost !== undefined
 						? { cost: new Prisma.Decimal(dto.cost) }
 						: {}),
 					...(dto.price !== undefined
 						? { price: new Prisma.Decimal(dto.price) }
 						: {}),
-					...(dto.supplierId !== undefined
-						? { supplierId: dto.supplierId }
-						: {}),
-					...(dto.unitOfMeasure !== undefined
-						? { unitOfMeasure: dto.unitOfMeasure }
-						: {}),
-					...(dto.minimumStock !== undefined
-						? { minimumStock: dto.minimumStock }
+					...(dto.lowStockThreshold !== undefined
+						? { lowStockThreshold: dto.lowStockThreshold }
 						: {}),
 					...brandPatch,
 				},
 				include: {
 					brand: { select: { name: true } },
-					supplier: { select: { name: true } },
 					images: true,
 				},
 			});
@@ -470,8 +396,7 @@ export class ProductsService {
 					productId: id,
 					patch: {
 						name: dto.name,
-						code: dto.code,
-						supplierId: dto.supplierId,
+						barcode: dto.barcode,
 					},
 				},
 			},
@@ -514,7 +439,6 @@ export class ProductsService {
 			where: { id },
 			include: {
 				brand: { select: { name: true } },
-				supplier: { select: { name: true } },
 				images: true,
 			},
 		});
@@ -535,7 +459,6 @@ export class ProductsService {
 			data: { status: false },
 			include: {
 				brand: { select: { name: true } },
-				supplier: { select: { name: true } },
 				images: true,
 			},
 		});
@@ -574,14 +497,11 @@ export class ProductsService {
 			throw new BadRequestException("El producto ya está activo.");
 		}
 
-		await this.assertSupplierActive(existing.supplierId);
-
 		const updated = await this.prisma.product.update({
 			where: { id },
 			data: { status: true },
 			include: {
 				brand: { select: { name: true } },
-				supplier: { select: { name: true } },
 				images: true,
 			},
 		});

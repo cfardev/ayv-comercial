@@ -1,6 +1,8 @@
+import type { CustomerType } from "../../../../generated/prisma/client.js";
+
 export interface CustomerFilters {
 	search?: string;
-	personType?: "NATURAL" | "JURIDICA";
+	type?: CustomerType;
 	isActive?: "true" | "false" | "ALL";
 	page?: number;
 	limit?: number;

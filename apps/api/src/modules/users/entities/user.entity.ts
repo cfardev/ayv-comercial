@@ -3,7 +3,7 @@ import type { UserStatus } from "../../../../generated/prisma/client.js";
 export class UserEntity {
 	id!: string;
 	fullName!: string;
-	email!: string;
+	email!: string | null;
 	status!: UserStatus;
 	role!: {
 		name: string;

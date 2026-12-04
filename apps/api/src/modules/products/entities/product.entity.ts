@@ -8,18 +8,16 @@ export interface ProductImageEntity {
 
 export class ProductEntity {
 	id!: string;
-	code!: string;
+	barcode!: string;
 	name!: string;
-	description!: string | null;
+	features!: string | null;
 	cost!: string;
 	price!: string;
 	status!: boolean;
-	brandId!: string | null;
-	brandName!: string | null;
-	supplierId!: string;
-	supplierName!: string;
-	unitOfMeasure!: string | null;
-	minimumStock!: number;
+	brandId!: string;
+	brandName!: string;
+	warrantyMonths!: number;
+	lowStockThreshold!: number;
 	stockCurrent!: number;
 	images!: ProductImageEntity[];
 	createdAt!: Date;

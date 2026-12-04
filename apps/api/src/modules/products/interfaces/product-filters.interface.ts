@@ -2,7 +2,6 @@ export interface ProductFilters {
 	search?: string;
 	status?: "true" | "false" | "ALL";
 	brandId?: string;
-	supplierId?: string;
 	minPrice?: number;
 	maxPrice?: number;
 	page?: number;

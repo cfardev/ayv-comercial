@@ -44,7 +44,7 @@ export class CustomersController {
 	): Promise<PaginatedResult<CustomerEntity>> {
 		const filters: CustomerFilters = {
 			search: query.search,
-			personType: query.personType as "NATURAL" | "JURIDICA" | undefined,
+			type: query.type as CustomerFilters["type"],
 			isActive: query.isActive as "true" | "false" | "ALL" | undefined,
 			page: query.page ? Number(query.page) : undefined,
 			limit: query.limit ? Number(query.limit) : undefined,

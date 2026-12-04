@@ -4,8 +4,7 @@ export class StockEntity {
 	id!: string;
 	code!: string;
 	name!: string;
-	brandName!: string | null;
-	supplierName!: string;
+	brandName!: string;
 	currentStock!: number;
 	minStock!: number;
 	stockStatus!: StockStatus;

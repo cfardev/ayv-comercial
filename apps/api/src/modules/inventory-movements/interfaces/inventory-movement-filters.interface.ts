@@ -5,7 +5,6 @@ export interface InventoryMovementFilters {
 	startDate?: string;
 	endDate?: string;
 	productId?: string;
-	supplierId?: string;
 	createdBy?: string;
 	includeInactiveProducts?: boolean;
 	sortBy?: string;

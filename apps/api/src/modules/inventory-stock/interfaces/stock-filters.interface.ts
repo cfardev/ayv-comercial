@@ -3,7 +3,6 @@ export type StockStatus = "NORMAL" | "LOW" | "OUT_OF_STOCK";
 export interface StockFilters {
 	search?: string;
 	brandId?: string;
-	supplierId?: string;
 	stockStatus?: StockStatus;
 	isActive?: "true" | "false" | "all";
 	sortBy?: string;

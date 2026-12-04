@@ -1,5 +1,4 @@
 import {
-	IsEmail,
 	IsEnum,
 	IsNotEmpty,
 	IsOptional,
@@ -7,42 +6,42 @@ import {
 	MaxLength,
 	ValidateIf,
 } from "class-validator";
-import { PersonType } from "../../../../generated/prisma/client.js";
+import { CustomerType } from "../../../../generated/prisma/client.js";
 
 export class UpdateCustomerDto {
 	@IsOptional()
-	@IsEnum(PersonType, {
-		message: "El tipo de persona debe ser NATURAL o JURIDICA",
+	@IsEnum(CustomerType, {
+		message: "El tipo de cliente debe ser INDIVIDUAL o COMPANY",
 	})
-	personType?: PersonType;
+	type?: CustomerType;
 
 	@IsOptional()
 	@IsString()
 	@IsNotEmpty()
 	@MaxLength(150)
-	fullName?: string;
+	name?: string;
+
+	@IsOptional()
+	@ValidateIf((_, value: string | null | undefined) => value !== null)
+	@IsString()
+	@MaxLength(20)
+	idCard?: string | null;
+
+	@IsOptional()
+	@ValidateIf((_, value: string | null | undefined) => value !== null)
+	@IsString()
+	@MaxLength(20)
+	ruc?: string | null;
 
 	@IsOptional()
 	@IsString()
 	@IsNotEmpty()
-	@MaxLength(20)
-	taxId?: string;
+	@MaxLength(30)
+	phone?: string;
 
 	@IsOptional()
 	@ValidateIf((_, value: string | null | undefined) => value !== null)
 	@IsString()
 	@MaxLength(255)
 	address?: string | null;
-
-	@IsOptional()
-	@ValidateIf((_, value: string | null | undefined) => value !== null)
-	@IsString()
-	@MaxLength(30)
-	phone?: string | null;
-
-	@IsOptional()
-	@ValidateIf((_, value: string | null | undefined) => value !== null)
-	@IsEmail()
-	@MaxLength(255)
-	email?: string | null;
 }

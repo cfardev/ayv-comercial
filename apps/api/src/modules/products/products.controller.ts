@@ -68,7 +68,6 @@ export class ProductsController {
 			search: query.search,
 			status: query.status as ProductFilters["status"],
 			brandId: query.brandId,
-			supplierId: query.supplierId,
 			page: query.page ? Number(query.page) : undefined,
 			limit: query.limit ? Number(query.limit) : undefined,
 		};

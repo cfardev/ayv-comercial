@@ -21,12 +21,11 @@ export class SuppliersService {
 	private toEntity(row: {
 		id: string;
 		name: string;
-		taxId: string;
+		ruc: string;
 		contactName: string | null;
 		phone: string | null;
 		email: string | null;
 		address: string | null;
-		commercialConditions: string | null;
 		status: boolean;
 		createdAt: Date;
 		updatedAt: Date;
@@ -34,12 +33,11 @@ export class SuppliersService {
 		return {
 			id: row.id,
 			name: row.name,
-			taxId: row.taxId,
+			ruc: row.ruc,
 			contactName: row.contactName,
 			phone: row.phone,
 			email: row.email,
 			address: row.address,
-			commercialConditions: row.commercialConditions,
 			status: row.status,
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
@@ -71,20 +69,20 @@ export class SuppliersService {
 		}
 	}
 
-	private async assertTaxIdUnique(
-		taxId: string,
+	private async assertRucUnique(
+		ruc: string,
 		excludeId?: string,
 	): Promise<void> {
 		const existing = await this.prisma.supplier.findFirst({
 			where: {
-				taxId: { equals: taxId, mode: "insensitive" },
+				ruc: { equals: ruc, mode: "insensitive" },
 				...(excludeId ? { id: { not: excludeId } } : {}),
 			},
 		});
 
 		if (existing) {
 			throw new ConflictException(
-				`Ya existe un proveedor con el documento fiscal "${taxId}".`,
+				`Ya existe un proveedor con el RUC "${ruc}".`,
 			);
 		}
 	}
@@ -103,7 +101,7 @@ export class SuppliersService {
 			const term = filters.search.trim();
 			where.OR = [
 				{ name: { contains: term, mode: "insensitive" } },
-				{ taxId: { contains: term, mode: "insensitive" } },
+				{ ruc: { contains: term, mode: "insensitive" } },
 				{ contactName: { contains: term, mode: "insensitive" } },
 				{ email: { contains: term, mode: "insensitive" } },
 				{ phone: { contains: term, mode: "insensitive" } },
@@ -147,21 +145,19 @@ export class SuppliersService {
 		actorId: string,
 	): Promise<SupplierEntity> {
 		const name = dto.name.trim();
-		const taxId = dto.taxId.trim();
+		const ruc = dto.ruc.trim();
 
 		await this.assertNameUnique(name);
-		await this.assertTaxIdUnique(taxId);
+		await this.assertRucUnique(ruc);
 
 		const supplier = await this.prisma.supplier.create({
 			data: {
 				name,
-				taxId,
+				ruc,
 				contactName: this.normalizeOptional(dto.contactName) ?? null,
 				phone: this.normalizeOptional(dto.phone) ?? null,
 				email: this.normalizeOptional(dto.email) ?? null,
 				address: this.normalizeOptional(dto.address) ?? null,
-				commercialConditions:
-					this.normalizeOptional(dto.commercialConditions) ?? null,
 				status: true,
 			},
 		});
@@ -189,22 +185,21 @@ export class SuppliersService {
 		}
 
 		const nextName = dto.name !== undefined ? dto.name.trim() : existing.name;
-		const nextTaxId =
-			dto.taxId !== undefined ? dto.taxId.trim() : existing.taxId;
+		const nextRuc = dto.ruc !== undefined ? dto.ruc.trim() : existing.ruc;
 
 		if (dto.name !== undefined && nextName !== existing.name) {
 			await this.assertNameUnique(nextName, id);
 		}
 
-		if (dto.taxId !== undefined && nextTaxId !== existing.taxId) {
-			await this.assertTaxIdUnique(nextTaxId, id);
+		if (dto.ruc !== undefined && nextRuc !== existing.ruc) {
+			await this.assertRucUnique(nextRuc, id);
 		}
 
 		const updated = await this.prisma.supplier.update({
 			where: { id },
 			data: {
 				...(dto.name !== undefined ? { name: nextName } : {}),
-				...(dto.taxId !== undefined ? { taxId: nextTaxId } : {}),
+				...(dto.ruc !== undefined ? { ruc: nextRuc } : {}),
 				...(dto.contactName !== undefined
 					? { contactName: this.normalizeOptional(dto.contactName) }
 					: {}),
@@ -216,13 +211,6 @@ export class SuppliersService {
 					: {}),
 				...(dto.address !== undefined
 					? { address: this.normalizeOptional(dto.address) }
-					: {}),
-				...(dto.commercialConditions !== undefined
-					? {
-							commercialConditions: this.normalizeOptional(
-								dto.commercialConditions,
-							),
-						}
 					: {}),
 			},
 		});
