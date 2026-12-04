@@ -19,7 +19,7 @@ Cada regla tiene un ID para que los tickets y los tests la citen (`BR-…`). Los
 |----|-------|
 | BR-SAL-01 | `unitPrice` = `Product.price` vigente al registrar. El vendedor **no** cambia el precio; solo aplica `unitDiscount`. |
 | BR-SAL-02 | `0 ≤ unitDiscount ≤ unitPrice`. Límite del vendedor sin autorización: **C$100 por unidad**. |
-| BR-SAL-03 | Una venta **requiere autorización** si alguna línea cumple: `unitDiscount > 100`, **o** `quantity ≥ 3` y `unitDiscount > 0`. |
+| BR-SAL-03 | Una venta **requiere autorización** si alguna línea cumple: `unitDiscount > 100`, **o** `unitDiscount > 0` y el producto suma `≥ 3` unidades entre todas sus líneas de la venta (D-15). |
 | BR-SAL-04 | Totales (2 decimales, redondeo half-up): `line.subtotal = qty × (unitPrice − unitDiscount)`; `sale.subtotal = Σ qty × unitPrice`; `sale.discountTotal = Σ qty × unitDiscount`; `sale.total = subtotal − discountTotal` (sin IVA). La UI muestra además el IVA estimado (`total × 0.15`) y el total a pagar. |
 | BR-SAL-05 | Al registrar: cliente activo, productos activos, cada línea con bodega y `quantity ≥ 1`, y existencias suficientes en esa bodega (se valida al registrar y otra vez al confirmar). |
 | BR-SAL-06 | Transiciones: registrar → `CONFIRMED` si no requiere autorización (o si quien registra es `ADMIN`, S-04, que queda como `authorizedBy`); si requiere → `PENDING_AUTHORIZATION`. Aprobar → `CONFIRMED`. Rechazar (motivo obligatorio) → `IN_PROGRESS`. Reenviar desde `IN_PROGRESS` → se vuelve a evaluar BR-SAL-03. Facturar → `INVOICED`. No hay otras transiciones. |

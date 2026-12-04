@@ -309,7 +309,7 @@ describe("InventoryEntriesService", () => {
 	});
 
 	describe("findAll", () => {
-		it("filters by supplier, warehouse, product and date range (whole end day)", async () => {
+		it("filters by supplier, warehouse, product and date range in Nicaragua days (D-16)", async () => {
 			root.inventoryEntry.findMany.mockResolvedValue([]);
 			root.inventoryEntry.count.mockResolvedValue(0);
 
@@ -332,8 +332,8 @@ describe("InventoryEntriesService", () => {
 			});
 			// Same result whatever the server time zone.
 			expect(where.entryDate).toEqual({
-				gte: new Date("2026-12-01T00:00:00.000Z"),
-				lte: new Date("2026-12-03T23:59:59.999Z"),
+				gte: new Date("2026-12-01T06:00:00.000Z"),
+				lte: new Date("2026-12-04T05:59:59.999Z"),
 			});
 			expect(take).toBe(10);
 			expect(result).toMatchObject({ total: 0, page: 1, limit: 10 });
@@ -395,7 +395,7 @@ describe("BR-INV-01: only entries and sales change Stock", () => {
 	const ALLOWED = ["modules/inventory-entries/", "modules/sales/"];
 	// A write call on the Stock model, or raw SQL that writes the stocks table.
 	const STOCK_WRITE =
-		/\.stock\s*\.\s*(update|updateMany|upsert|create|createMany|delete|deleteMany)\b|(UPDATE|INSERT INTO|DELETE FROM)\s+"?stocks\b/i;
+		/\.stock\s*\.\s*(update|updateMany|updateManyAndReturn|upsert|create|createMany|createManyAndReturn|delete|deleteMany)\b|(UPDATE|INSERT INTO|DELETE FROM)\s+"?stocks\b/i;
 
 	function sourceFiles(dir: string): string[] {
 		return readdirSync(dir).flatMap((name) => {
@@ -417,6 +417,9 @@ describe("BR-INV-01: only entries and sales change Stock", () => {
 
 	it("the scan detects a stock write", () => {
 		expect(STOCK_WRITE.test("await tx.stock.update({ where })")).toBe(true);
+		expect(STOCK_WRITE.test("tx.stock.updateManyAndReturn({ where })")).toBe(
+			true,
+		);
 		expect(STOCK_WRITE.test('UPDATE "stocks" SET quantity = 0')).toBe(true);
 		expect(STOCK_WRITE.test("this.prisma.stock.aggregate({})")).toBe(false);
 	});

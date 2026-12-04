@@ -6,6 +6,7 @@ import {
 import { MovementType, Prisma } from "../../../generated/prisma/client.js";
 import { PERMISSION_KEYS } from "../../auth/permissions/permission-keys.js";
 import { PrismaService } from "../../common/prisma/prisma.service.js";
+import { businessDayRange } from "../../common/utils/business-day.js";
 import { canViewCost } from "../../common/utils/cost-visibility.js";
 import type { CreateInventoryEntryDto } from "./dto/create-inventory-entry.dto.js";
 import type {
@@ -89,15 +90,7 @@ export class InventoryEntriesService {
 			where.items = { some: { productId: filters.productId } };
 		}
 		if (filters.fromDate || filters.toDate) {
-			const range: Prisma.DateTimeFilter = {};
-			if (filters.fromDate) range.gte = new Date(filters.fromDate);
-			if (filters.toDate) {
-				// Whole UTC end day; `YYYY-MM-DD` parses as UTC and the client stores entries at local noon.
-				const end = new Date(filters.toDate);
-				end.setUTCHours(23, 59, 59, 999);
-				range.lte = end;
-			}
-			where.entryDate = range;
+			where.entryDate = businessDayRange(filters.fromDate, filters.toDate);
 		}
 		return where;
 	}
@@ -235,7 +228,11 @@ export class InventoryEntriesService {
 				select: { id: true },
 			});
 
-			for (const item of dto.items) {
+			// Same lock order as sales (product, then warehouse), so an entry and a sale cannot deadlock.
+			const ordered = [...dto.items].sort((a, b) =>
+				a.productId < b.productId ? -1 : 1,
+			);
+			for (const item of ordered) {
 				// BR-INV-01/05: entries only add stock; the row is created if missing.
 				// The increment is atomic, so the previous quantity is new − quantity.
 				const stock = await tx.stock.upsert({
