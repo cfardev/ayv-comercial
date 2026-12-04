@@ -22,6 +22,7 @@ import { CustomersModule } from "./modules/customers/customers.module.js";
 import { InventoryEntriesModule } from "./modules/inventory-entries/inventory-entries.module.js";
 import { InventoryMovementsModule } from "./modules/inventory-movements/inventory-movements.module.js";
 import { InventoryStockModule } from "./modules/inventory-stock/inventory-stock.module.js";
+import { InvoicesModule } from "./modules/invoices/invoices.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { SalesModule } from "./modules/sales/sales.module.js";
 import { SuppliersModule } from "./modules/suppliers/suppliers.module.js";
@@ -61,6 +62,7 @@ import { UsersModule } from "./modules/users/users.module.js";
 		UploadthingModule,
 		AlertsModule,
 		SalesModule,
+		InvoicesModule,
 		ServeStaticModule.forRoot(
 			{
 				rootPath: DOCS_PATH,
