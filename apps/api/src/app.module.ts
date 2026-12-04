@@ -44,12 +44,16 @@ import { UsersModule } from "./modules/users/users.module.js";
 				pinoHttp: createPinoHttpOptions(configService),
 			}),
 		}),
-		ThrottlerModule.forRoot([
-			{
-				ttl: 60000,
-				limit: 10,
-			},
-		]),
+		ThrottlerModule.forRoot({
+			// Read per request, after the .env loads. Only the QA scripts raise it: they log in many times from one machine.
+			throttlers: [
+				{
+					ttl: 60000,
+					limit: () => Number(process.env.LOGIN_THROTTLE_LIMIT) || 10,
+				},
+			],
+			errorMessage: "Demasiados intentos. Espera un minuto.",
+		}),
 		PrismaModule,
 		AuthModule,
 		UsersModule,

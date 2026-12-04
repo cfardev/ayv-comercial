@@ -9,6 +9,7 @@ import {
 	Req,
 	UseGuards,
 } from "@nestjs/common";
+import { ThrottlerGuard } from "@nestjs/throttler";
 import type { Request } from "express";
 import type { User } from "../../generated/prisma/client.js";
 import { USER_ROLE_LABELS } from "../common/constants/user-role-labels.js";
@@ -25,20 +26,16 @@ import { LocalAuthGuard } from "./guards/local-auth.guard.js";
 export class AuthController {
 	constructor(private readonly authService: AuthService) {}
 
+	// Throttle first: one IP can't keep guessing passwords across many usernames (10 per minute).
 	@Public()
-	@UseGuards(LocalAuthGuard)
+	@UseGuards(ThrottlerGuard, LocalAuthGuard)
 	@Post("login")
 	@HttpCode(HttpStatus.OK)
 	async login(
 		@Body() _dto: LoginRequestDto,
 		@Req() req: Request,
 	): Promise<LoginResponseDto> {
-		const user = req.user as User;
-		const ip =
-			(req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ??
-			req.socket.remoteAddress ??
-			"unknown";
-		return this.authService.login(user, ip);
+		return this.authService.login(req.user as User, req.ip ?? "unknown");
 	}
 
 	@Get("me")

@@ -16,11 +16,10 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 	}
 
 	async validate(req: Request, username: string, password: string) {
-		const ip =
-			(req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ??
-			req.socket.remoteAddress ??
-			"unknown";
-		const user = await this.authService.validateUser(username, password, ip);
-		return user;
+		return this.authService.validateUser(
+			username,
+			password,
+			req.ip ?? "unknown",
+		);
 	}
 }

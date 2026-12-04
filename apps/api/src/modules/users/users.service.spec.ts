@@ -15,7 +15,7 @@ import {
 } from "./users.service.js";
 
 function makePrismaMock() {
-	return {
+	const prisma = {
 		user: {
 			findMany: vi.fn(),
 			count: vi.fn(),
@@ -23,7 +23,11 @@ function makePrismaMock() {
 			create: vi.fn(),
 			update: vi.fn(),
 		},
+		$executeRaw: vi.fn(),
+		// The transaction client is the same mock; the lock itself is tested on real Postgres.
+		$transaction: vi.fn((write: (tx: unknown) => unknown) => write(prisma)),
 	};
+	return prisma;
 }
 
 /** What Prisma throws when a unique index rejects the write. */

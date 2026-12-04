@@ -42,6 +42,9 @@ export const EMAIL_TAKEN = "Ya existe un usuario con ese correo";
 export const LAST_ADMIN =
 	"Debe quedar al menos un administrador activo en el sistema";
 
+/** Advisory lock key held by every write that can take away an active admin. */
+const LAST_ADMIN_LOCK = 50_001;
+
 function toUserEntity(user: UserRow): UserEntity {
 	return { ...user, role: userRoleToResponse(user.role) };
 }
@@ -148,11 +151,6 @@ export class UsersService {
 		dto: UpdateUserDto,
 		actorId: string,
 	): Promise<UserEntity> {
-		const existing = await this.findRow(id);
-		if (dto.role && dto.role !== UserRole.ADMIN) {
-			await this.assertAnotherActiveAdmin(existing);
-		}
-
 		const changes = {
 			fullName: dto.fullName,
 			username: dto.username,
@@ -160,25 +158,32 @@ export class UsersService {
 			role: dto.role,
 		};
 
-		const user = await conflictOnDuplicate(() =>
-			this.prisma.user.update({
-				where: { id },
-				data: {
-					...changes,
-					auditLogs: {
-						create: {
-							actorId,
-							action: "USER_UPDATED",
-							// JSON drops the undefined keys: only the fields sent are logged.
-							details: JSON.parse(JSON.stringify({ changes })),
+		return this.withAdminLock(async (tx) => {
+			const existing = await this.findRow(id, tx);
+			if (dto.role && dto.role !== UserRole.ADMIN) {
+				await this.assertAnotherActiveAdmin(existing, tx);
+			}
+
+			const user = await conflictOnDuplicate(() =>
+				tx.user.update({
+					where: { id },
+					data: {
+						...changes,
+						auditLogs: {
+							create: {
+								actorId,
+								action: "USER_UPDATED",
+								// JSON drops the undefined keys: only the fields sent are logged.
+								details: JSON.parse(JSON.stringify({ changes })),
+							},
 						},
 					},
-				},
-				select: USER_SELECT,
-			}),
-		);
+					select: USER_SELECT,
+				}),
+			);
 
-		return toUserEntity(user);
+			return toUserEntity(user);
+		});
 	}
 
 	async deactivate(id: string, actorId: string): Promise<UserEntity> {
@@ -186,13 +191,21 @@ export class UsersService {
 			throw new BadRequestException("No puedes desactivar tu propio usuario");
 		}
 
-		const existing = await this.findRow(id);
-		if (existing.status === UserStatus.INACTIVE) {
-			throw new BadRequestException("El usuario ya está inactivo");
-		}
-		await this.assertAnotherActiveAdmin(existing);
+		return this.withAdminLock(async (tx) => {
+			const existing = await this.findRow(id, tx);
+			if (existing.status === UserStatus.INACTIVE) {
+				throw new BadRequestException("El usuario ya está inactivo");
+			}
+			await this.assertAnotherActiveAdmin(existing, tx);
 
-		return this.setStatus(id, UserStatus.INACTIVE, "USER_DEACTIVATED", actorId);
+			return this.setStatus(
+				id,
+				UserStatus.INACTIVE,
+				"USER_DEACTIVATED",
+				actorId,
+				tx,
+			);
+		});
 	}
 
 	async reactivate(id: string, actorId: string): Promise<UserEntity> {
@@ -227,8 +240,25 @@ export class UsersService {
 		return toUserEntity(user);
 	}
 
-	private async findRow(id: string): Promise<UserRow> {
-		const user = await this.prisma.user.findUnique({
+	/**
+	 * Runs `write` in a transaction that first takes LAST_ADMIN_LOCK. Two admins
+	 * demoting or deactivating each other at once then go one after the other,
+	 * so the second one counts the admins the first one left.
+	 */
+	private withAdminLock<T>(
+		write: (tx: Prisma.TransactionClient) => Promise<T>,
+	): Promise<T> {
+		return this.prisma.$transaction(async (tx) => {
+			await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LAST_ADMIN_LOCK})`;
+			return write(tx);
+		});
+	}
+
+	private async findRow(
+		id: string,
+		db: Prisma.TransactionClient = this.prisma,
+	): Promise<UserRow> {
+		const user = await db.user.findUnique({
 			where: { id },
 			select: USER_SELECT,
 		});
@@ -238,17 +268,15 @@ export class UsersService {
 		return user;
 	}
 
-	/**
-	 * Rejects losing an active admin when no other one is left.
-	 * shortcut: count-then-write is not atomic; two admins demoting each other at
-	 * the same instant could both pass. Upgrade to a serializable transaction if
-	 * the shop ever has more than a couple of admins acting concurrently.
-	 */
-	private async assertAnotherActiveAdmin(user: UserRow): Promise<void> {
+	/** Rejects losing an active admin when no other one is left. Call it under withAdminLock. */
+	private async assertAnotherActiveAdmin(
+		user: UserRow,
+		tx: Prisma.TransactionClient,
+	): Promise<void> {
 		if (user.role !== UserRole.ADMIN || user.status !== UserStatus.ACTIVE) {
 			return;
 		}
-		const otherActiveAdmins = await this.prisma.user.count({
+		const otherActiveAdmins = await tx.user.count({
 			where: {
 				role: UserRole.ADMIN,
 				status: UserStatus.ACTIVE,
@@ -265,8 +293,9 @@ export class UsersService {
 		status: UserStatus,
 		action: string,
 		actorId: string,
+		db: Prisma.TransactionClient = this.prisma,
 	): Promise<UserEntity> {
-		const user = await this.prisma.user.update({
+		const user = await db.user.update({
 			where: { id },
 			data: { status, auditLogs: { create: { actorId, action } } },
 			select: USER_SELECT,
